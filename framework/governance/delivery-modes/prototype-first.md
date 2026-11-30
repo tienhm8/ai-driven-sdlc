@@ -40,7 +40,7 @@ Phát sinh trong lúc code được ghi vào artifact chuẩn của giai đoạn
 
 | Loại thông tin | Ghi vào | Ai xác nhận |
 |---|---|---|
-| Câu hỏi nghiệp vụ, mâu thuẫn prototype/SRS | [Open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.md) của Stage 01, kèm nhóm và mức quyết định | Theo nhóm A–D trong sổ |
+| Câu hỏi nghiệp vụ, mâu thuẫn prototype/SRS | [Open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx) của Stage 01, kèm nhóm và mức quyết định | Theo nhóm A–D trong sổ |
 | Giả định để code tiếp | Sổ giả định, ràng buộc, rủi ro của Stage 01 | BA / PO |
 | Quyết định kỹ thuật, hợp đồng API | ADR hoặc tài liệu thiết kế của Stage 02 | Tech Lead / Solution Architect |
 | Câu trả lời đã có | Cập nhật hồ sơ của giai đoạn đó (Draft), rồi cập nhật code | Người được hỏi |

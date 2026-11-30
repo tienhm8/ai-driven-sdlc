@@ -203,6 +203,20 @@ class ServerTests(TestCase):
         for path in ("/framework/01-requirement-analysis/README.md", "/shared-ai/rules/core/ai-usage-flow.md"):
             self.assertEqual(self.get(path)[0], 200, path)
 
+    def test_serves_only_the_framework_open_questions_workbook(self):
+        workbook = "/framework/01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx"
+        self.init_project()
+        template = self.root / workbook.lstrip("/")
+        project_copy = "/projects/demo/docs/" + workbook.removeprefix("/framework/")
+        self.assertEqual((self.root / project_copy.lstrip("/")).read_bytes(), template.read_bytes())
+        with urlopen(self.base + workbook) as response:
+            self.assertEqual(response.headers["Content-Type"],
+                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            self.assertEqual(response.read(), template.read_bytes())
+        (self.root / "framework/other.xlsx").write_bytes(template.read_bytes())
+        for path in (project_copy, "/framework/other.xlsx"):
+            self.assertEqual(self.get(path)[0], 404, path)
+
     def test_markdown_is_rendered_with_security_headers(self):
         with urlopen(self.base + "/framework/01-requirement-analysis/README.md") as response:
             body = response.read().decode()

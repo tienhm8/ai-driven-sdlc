@@ -85,7 +85,7 @@ Inputs, templates, checklists và outputs liên kết theo quy trình:
 Nếu checklist không đạt:
 
 - Ghi nhận các mục FAIL và artifact/ID bị ảnh hưởng.
-- Cập nhật câu hỏi mở trong `outputs/10-assumptions-constraints-risks/open-questions.md`.
+- Cập nhật câu hỏi mở trong `outputs/10-assumptions-constraints-risks/open-questions.xlsx`.
 - Sửa artifact nguồn trong đúng thư mục output; tránh duy trì bản sao cùng nội dung.
 - Chạy lại checklist liên quan và ghi bằng chứng/kết quả review.
 - Trình Product Owner review lại; chỉ G1 Approved mới cho phép bàn giao sang System Design.
