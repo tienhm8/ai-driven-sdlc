@@ -34,7 +34,7 @@ Nguồn chuẩn: [scope-definition.md](../outputs/02-scope-definition/scope-defi
 |---|---|---|---|---|
 | | | | | |
 
-Nguồn chuẩn: [assumptions-constraints-dependencies-risks.md](../outputs/10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md); [open-questions.md](../outputs/10-assumptions-constraints-risks/open-questions.md)
+Nguồn chuẩn: [assumptions-constraints-dependencies-risks.md](../outputs/10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md); [open-questions.xlsx](../outputs/10-assumptions-constraints-risks/open-questions.xlsx)
 
 ## 5. Tình trạng truy vết và review
 

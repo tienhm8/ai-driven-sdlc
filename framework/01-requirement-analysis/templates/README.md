@@ -20,7 +20,7 @@ Bộ template gồm 15 file nội dung (12 deliverable bắt buộc, 2 template 
 | `business-rules.md` | `07-business-rules/business-rules.md` | Có | Nguồn chuẩn duy nhất cho BR; BRD chỉ tham chiếu bằng ID. |
 | `business-process-model.md` | `08-business-process-model/business-process-model.md` | Tùy chọn | Mô hình quy trình, actor, activity, decision và event khi phù hợp. Giữ template để project cần thì dùng. |
 | `glossary.md` | `09-glossary/glossary.md` | Tùy chọn | Thuật ngữ và định nghĩa nghiệp vụ khi phù hợp. Giữ template để project cần thì dùng. |
-| `assumptions-constraints-dependencies-risks.md` | `10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md` | Có | Nguồn chuẩn cho giả định, ràng buộc, phụ thuộc và rủi ro; câu hỏi mở có register riêng tại `10-assumptions-constraints-risks/open-questions.md`. |
+| `assumptions-constraints-dependencies-risks.md` | `10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md` | Có | Nguồn chuẩn cho giả định, ràng buộc, phụ thuộc và rủi ro; câu hỏi mở có register riêng tại `10-assumptions-constraints-risks/open-questions.xlsx`. |
 | `requirement-traceability.md` | `11-requirement-traceability/requirement-traceability-matrix.md` | Có | Mẫu chuẩn RTM: Nguồn/Mục tiêu → BRQ → FR/NFR đến AC; BR và US/UC khi áp dụng. |
 | `requirement-review-record.md` | `12-requirement-review/requirement-review-record.md` | Có | Ghi quá trình review, findings, resolution và bằng chứng. |
 | `G1-approval.md` | `12-requirement-review/G1-approval.md` | Có | Dẫn chiếu quyết định G1 chính thức của Product Owner (ghi trên platform) cho đúng phiên bản baseline/review package. |
@@ -70,7 +70,7 @@ templates/
 | `acceptance-criteria.md` | Điều kiện đạt có thể kiểm chứng. | Liên kết US/UC; Test Case được tạo ở Stage 06. |
 | `business-rules.md` | Danh mục Business Rules (BR). | Nguồn chuẩn duy nhất cho nội dung BR. |
 | `business-process-model.md` / `glossary.md` | Mô hình quy trình / thuật ngữ nghiệp vụ. | Tùy chọn; giữ để project cần thì sử dụng. |
-| `assumptions-constraints-dependencies-risks.md` | Register assumption, constraint, dependency và risk. | Có owner/trạng thái; OQ lifecycle chi tiết nằm ở `outputs/10-assumptions-constraints-risks/open-questions.md`. |
+| `assumptions-constraints-dependencies-risks.md` | Register assumption, constraint, dependency và risk. | Có owner/trạng thái; OQ lifecycle chi tiết nằm ở `outputs/10-assumptions-constraints-risks/open-questions.xlsx`. |
 | `requirement-traceability.md` | RTM Stage 01. | Kết thúc tại AC; kiểm độ bao phủ từng chiều trước G1. |
 | `requirement-review-record.md` | Findings, resolution và bằng chứng review. | Không ghi thay quyết định G1. |
 | `G1-approval.md` | Dẫn chiếu quyết định G1 trên platform và liệt kê phiên bản được duyệt (gồm OQ, giả định, ràng buộc). | Tham chiếu quyết định của PO cho đúng phiên bản baseline/review package. |

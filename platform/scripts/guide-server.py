@@ -22,7 +22,11 @@ MARKDOWN_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'"
 # Only documentation the guide links to is served, never project files or platform state.
 STATIC_ROOTS = ("framework", "shared-ai")
 STATIC_TYPES = {".md": "text/html; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
-                ".html": "text/html; charset=utf-8", ".yml": "text/plain; charset=utf-8"}
+                ".html": "text/html; charset=utf-8", ".yml": "text/plain; charset=utf-8",
+                ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+OPEN_QUESTIONS_WORKBOOK = Path(
+    "framework/01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx"
+)
 
 
 def list_projects(root: Path) -> list[dict]:
@@ -51,6 +55,8 @@ def static_file(root: Path, url_path: str) -> Path | None:
     if target.is_dir():  # a folder link opens its README.md
         target = target / "README.md"
     if not target.is_file() or target.suffix not in STATIC_TYPES:
+        return None
+    if target.suffix == ".xlsx" and target != root.resolve() / OPEN_QUESTIONS_WORKBOOK:
         return None
     return target
 

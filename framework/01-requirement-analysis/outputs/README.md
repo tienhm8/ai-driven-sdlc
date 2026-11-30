@@ -31,7 +31,7 @@ outputs/
 │   └── glossary.md                                  # Tùy chọn
 ├── 10-assumptions-constraints-risks/
 │   ├── assumptions-constraints-dependencies-risks.md
-│   └── open-questions.md
+│   └── open-questions.xlsx
 ├── 11-requirement-traceability/
 │   └── requirement-traceability-matrix.md
 └── 12-requirement-review/
@@ -56,9 +56,15 @@ Business Process Model và Glossary là đầu ra tùy chọn, nhưng template v
 | 7 | Business Rules Catalogue | `07-business-rules/business-rules.md` | Nguồn chuẩn duy nhất cho BR: ID, mô tả, điều kiện, kết quả mong đợi và BRQ/FR liên quan. BRD chỉ tham chiếu BR ID. |
 | 8 | Business Process Model (tùy chọn) | `08-business-process-model/business-process-model.md` | Quy trình, sơ đồ/mô tả, actor, hoạt động, quyết định và sự kiện nghiệp vụ khi phù hợp. |
 | 9 | Business Glossary (tùy chọn) | `09-glossary/glossary.md` | Thuật ngữ, định nghĩa và từ viết tắt khi phù hợp. |
-| 10 | Assumptions, Constraints, Dependencies, Risks & Open Questions | `10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md`; `10-assumptions-constraints-risks/open-questions.md` | Các giả định, ràng buộc, phụ thuộc, rủi ro và câu hỏi mở cùng owner/trạng thái xử lý. |
+| 10 | Assumptions, Constraints, Dependencies, Risks & Open Questions | `10-assumptions-constraints-risks/assumptions-constraints-dependencies-risks.md`; `10-assumptions-constraints-risks/open-questions.xlsx` | Các giả định, ràng buộc, phụ thuộc, rủi ro và câu hỏi mở cùng owner/trạng thái xử lý. |
 | 11 | Requirement Traceability Matrix (RTM) | `11-requirement-traceability/requirement-traceability-matrix.md` | Nguồn/Mục tiêu → BRQ → FR/NFR đến AC; liên kết BR và US/UC khi áp dụng. Đánh giá từng chiều trước G1. |
 | 12 | Requirement Review Record & G1 Approval Package | `12-requirement-review/requirement-review-record.md`; `12-requirement-review/G1-approval.md` | File review ghi findings/resolution; file G1 dẫn chiếu quyết định PO trên platform và đúng phiên bản baseline/package (gồm OQ, giả định, ràng buộc). |
+
+### Sổ câu hỏi mở
+
+Dùng [mẫu Excel](10-assumptions-constraints-risks/open-questions.xlsx) làm sổ câu hỏi mở duy nhất của dự án. Mỗi `OQ ID` một dòng trong sheet `Open Questions`; lọc theo owner, nhóm, trạng thái hoặc `Critical`. Tách phản hồi và phương án đề xuất khỏi quyết định đã được người có thẩm quyền xác nhận; lưu bằng chứng và ghi lịch sử trong cùng workbook. Các tài liệu khác dẫn chiếu bằng `OQ ID` thay vì sao chép nội dung. Hồ sơ G1 dẫn tới đúng phiên bản workbook được review, không dùng trạng thái câu hỏi thay cho quyết định G1.
+
+Dự án đang dùng bản Markdown cần chuyển nội dung, trạng thái và lịch sử sang workbook, đối chiếu theo `OQ ID`, rồi mới thay các tham chiếu và bỏ bản cũ. Dùng một bản làm việc có phân quyền và lịch sử phiên bản khi nhiều bên cùng chỉnh.
 
 ## 4. Quy tắc đầu ra
 

@@ -39,7 +39,7 @@ Trạng thái gợi ý: `Unverified`, `Confirmed`, `Rejected`, `Superseded`.
 
 ## 6. Tham chiếu câu hỏi mở
 
-Câu hỏi được quản lý duy nhất trong `../outputs/10-assumptions-constraints-risks/open-questions.md`; ghi OQ ID liên quan tại đây khi cần liên kết với assumption, constraint, dependency hoặc risk.
+Câu hỏi được quản lý duy nhất trong `../outputs/10-assumptions-constraints-risks/open-questions.xlsx`; ghi OQ ID liên quan tại đây khi cần liên kết với assumption, constraint, dependency hoặc risk.
 
 - OQ IDs liên quan: [Danh sách ID]
 
