@@ -12,6 +12,7 @@
 | `resolve-context.py` | Xem rule, skill, reference và route dự kiến cho một Story/repo/revision. Chỉ đọc; không gọi model, không cấp quyền hoặc ghi gate. Xem [hướng dẫn cấu hình và chạy](../docs/context-resolution.md). |
 | `ai-budget.py` | Ghi hạn mức và chi phí theo Story/Feature, đối soát usage và xuất báo cáo JSON/CSV. Không gọi provider. Xem [hướng dẫn ngân sách](../docs/ai-budget.md). |
 | `sync_srs.py` | Chuyển file SRS `.xlsx` duy nhất trong `docs/inputs/` thành mỗi sheet một file `.md` trong `docs/inputs/srs_raw/`. Chỉ đọc và báo cáo file prototype `.html` nếu có. Tham số: `project_dir` (bắt buộc). Xem [Đồng bộ SRS](#đồng-bộ-srs). |
+| `sync_oq_screens.py` | Sắp sổ câu hỏi mở theo màn: thêm cột `Màn hình`, làm mới danh sách màn trong sheet `Màn hình` từ SRS. Không sửa dòng OQ. Tham số: `project_dir` (bắt buộc). Xem [Sổ câu hỏi mở theo màn](#sổ-câu-hỏi-mở-theo-màn). |
 
 > **Nguyên tắc:** `init-project.py` không sinh source code Backend/Frontend. Các repository code được tạo riêng theo công nghệ và quy trình khởi tạo tương ứng. Script này chỉ chịu trách nhiệm tạo workspace, cấu trúc tài liệu và cấu hình AI-Driven SDLC.
 
@@ -138,6 +139,23 @@ Hành vi khi ghi:
 - Mỗi file có dòng comment nguồn, tiêu đề là tên sheet, và mỗi dòng có dữ liệu thành mục `## Dòng N`.
 
 File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn đổi nội dung, sửa file SRS gốc rồi chạy lại script.
+
+## Sổ câu hỏi mở theo màn
+
+`sync_oq_screens.py` đưa `open-questions.xlsx` của project về layout theo màn, và làm mới danh sách màn từ sheet `Danh sách màn hình` của SRS duy nhất trong `docs/inputs/`:
+
+- Thêm cột `Màn hình` ngay sau `OQ ID`. Dòng OQ hiện có được giữ nguyên, chỉ dịch sang phải. Dropdown `Màn hình` lấy từ sheet `Màn hình`.
+- Sheet `Màn hình` liệt kê mỗi màn một dòng (`3.6 Học phí niên chế (danh sách)`, mã, menu, PIC) cùng hai công thức đếm `Tổng OQ` và `OQ đang OPEN`.
+- Không sửa dòng OQ, lịch sử, trạng thái hay quyết định. Chạy lại an toàn: lần sau báo `đã đúng mẫu theo màn`.
+- Từ chối chạy khi sổ đang mở trong Excel (có file `~$…`), khi thiếu sổ (chạy `init-project` trước), khi mã màn lặp lại hoặc không đúng dạng `số.số`.
+
+```bash
+python3 platform/scripts/sync_oq_screens.py projects/fin-acc
+```
+
+Mã thoát: `0` khi thành công, `1` khi có lỗi. Với OQ ghi màn không có trong SRS, script cảnh báo ra stderr nhưng vẫn ghi sổ.
+
+Lưu ý: `sync_srs.py` không gọi script này. Chạy `sync_srs.py` trước khi làm mới danh sách màn khi SRS thay đổi.
 
 ## Outputs của QA, Deployment và Monitoring
 

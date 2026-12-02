@@ -62,7 +62,7 @@ Business Process Model và Glossary là đầu ra tùy chọn, nhưng template v
 
 ### Sổ câu hỏi mở
 
-Dùng [mẫu Excel](10-assumptions-constraints-risks/open-questions.xlsx) làm sổ câu hỏi mở duy nhất của dự án. Mỗi `OQ ID` một dòng trong sheet `Open Questions`; lọc theo owner, nhóm, trạng thái hoặc `Critical`. Tách phản hồi và phương án đề xuất khỏi quyết định đã được người có thẩm quyền xác nhận; lưu bằng chứng và ghi lịch sử trong cùng workbook. Các tài liệu khác dẫn chiếu bằng `OQ ID` thay vì sao chép nội dung. Hồ sơ G1 dẫn tới đúng phiên bản workbook được review, không dùng trạng thái câu hỏi thay cho quyết định G1.
+Dùng [mẫu Excel](10-assumptions-constraints-risks/open-questions.xlsx) làm sổ câu hỏi mở duy nhất của dự án. Mỗi `OQ ID` một dòng trong sheet `Open Questions`, gán vào một màn qua cột `Màn hình` (chọn từ sheet `Màn hình`); lọc theo màn, owner, nhóm, trạng thái hoặc `Critical`. Sheet `Màn hình` đếm OQ theo từng màn. Với project đã có sổ, chạy `platform/scripts/sync_oq_screens.py` để thêm cột và làm mới danh sách màn từ SRS. Tách phản hồi và phương án đề xuất khỏi quyết định đã được người có thẩm quyền xác nhận; lưu bằng chứng và ghi lịch sử trong cùng workbook. Các tài liệu khác dẫn chiếu bằng `OQ ID` thay vì sao chép nội dung. Hồ sơ G1 dẫn tới đúng phiên bản workbook được review, không dùng trạng thái câu hỏi thay cho quyết định G1.
 
 Dự án đang dùng bản Markdown cần chuyển nội dung, trạng thái và lịch sử sang workbook, đối chiếu theo `OQ ID`, rồi mới thay các tham chiếu và bỏ bản cũ. Dùng một bản làm việc có phân quyền và lịch sử phiên bản khi nhiều bên cùng chỉnh.
 
