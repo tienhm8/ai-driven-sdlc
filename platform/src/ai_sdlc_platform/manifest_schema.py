@@ -13,8 +13,8 @@ DEFAULT_POLICY_ID = "default"
 EFFORT_LEVELS = ("low", "medium", "high")
 AI_POLICY_DEFAULTS = {"routing_policy": DEFAULT_POLICY_ID, "context_policy": DEFAULT_POLICY_ID}
 DELIVERY_STANDARD = "standard"
-DELIVERY_PROTOTYPE_FIRST = "prototype_first"
-DELIVERY_MODES = (DELIVERY_STANDARD, DELIVERY_PROTOTYPE_FIRST)
+DELIVERY_SRS_FIRST = "srs_first"
+DELIVERY_MODES = (DELIVERY_STANDARD, DELIVERY_SRS_FIRST)
 # Only the pre-coding gates may run in parallel with development; G4-G7 always block.
 DEFERRABLE_GATES = ("G1", "G2", "G3")
 UX_IMPROVEMENT_MODES = ("apply_and_record", "propose_only")
@@ -145,39 +145,39 @@ def _relative_path(value, label):
 def validate_delivery(delivery, repositories: dict) -> None:
     """Validate the optional delivery mode; see framework/governance/delivery-modes/."""
     delivery = _mapping(delivery, "delivery")
-    if set(delivery) - {"mode", "decision_ref", "prototype_first"}:
-        raise ValueError("delivery allows only mode, decision_ref and prototype_first")
+    if set(delivery) - {"mode", "decision_ref", "srs_first"}:
+        raise ValueError("delivery allows only mode, decision_ref and srs_first")
     mode = delivery.get("mode", DELIVERY_STANDARD)
     if mode not in DELIVERY_MODES:
         raise ValueError(f"delivery.mode must be one of {', '.join(DELIVERY_MODES)}")
     if mode == DELIVERY_STANDARD:
         return
     _id(delivery.get("decision_ref"), "delivery.decision_ref")
-    options = _mapping(delivery.get("prototype_first", {}), "delivery.prototype_first")
+    options = _mapping(delivery.get("srs_first", {}), "delivery.srs_first")
     if set(options) - {"deferred_gates", "sources", "ux_improvements", "merge_policy"}:
-        raise ValueError("delivery.prototype_first allows only deferred_gates, sources, ux_improvements "
+        raise ValueError("delivery.srs_first allows only deferred_gates, sources, ux_improvements "
                          "and merge_policy")
     gates = options.get("deferred_gates", list(DEFERRABLE_GATES))
     if (not isinstance(gates, list) or not gates or len(set(gates)) != len(gates)
             or any(gate not in DEFERRABLE_GATES for gate in gates)):
-        raise ValueError(f"delivery.prototype_first.deferred_gates must be a nonempty subset of "
+        raise ValueError(f"delivery.srs_first.deferred_gates must be a nonempty subset of "
                          f"{', '.join(DEFERRABLE_GATES)}")
     if options.get("ux_improvements", UX_IMPROVEMENT_MODES[0]) not in UX_IMPROVEMENT_MODES:
-        raise ValueError(f"delivery.prototype_first.ux_improvements must be one of {', '.join(UX_IMPROVEMENT_MODES)}")
+        raise ValueError(f"delivery.srs_first.ux_improvements must be one of {', '.join(UX_IMPROVEMENT_MODES)}")
     if options.get("merge_policy", MERGE_POLICIES[0]) not in MERGE_POLICIES:
-        raise ValueError(f"delivery.prototype_first.merge_policy must be one of {', '.join(MERGE_POLICIES)}")
-    sources = _mapping(options.get("sources"), "delivery.prototype_first.sources")
-    if set(sources) - {"prototype", "srs", "ui_base"}:
-        raise ValueError("delivery.prototype_first.sources allows only prototype, srs and ui_base")
-    if not any(key in sources for key in ("prototype", "srs")):
-        raise ValueError("delivery.prototype_first.sources needs a prototype or an srs")
-    for key in ("prototype", "srs"):
+        raise ValueError(f"delivery.srs_first.merge_policy must be one of {', '.join(MERGE_POLICIES)}")
+    sources = _mapping(options.get("sources", {}), "delivery.srs_first.sources")
+    if set(sources) - {"srs", "prototype", "ui_base"}:
+        raise ValueError("delivery.srs_first.sources allows only srs, prototype and ui_base")
+    if "srs" not in sources:
+        raise ValueError("delivery.srs_first.sources.srs is required; prototype is optional")
+    for key in ("srs", "prototype"):
         if key in sources:
-            _relative_path(sources[key], f"delivery.prototype_first.sources.{key}")
+            _relative_path(sources[key], f"delivery.srs_first.sources.{key}")
     if "ui_base" in sources:
-        _id(sources["ui_base"], "delivery.prototype_first.sources.ui_base")
+        _id(sources["ui_base"], "delivery.srs_first.sources.ui_base")
         if sources["ui_base"] not in repositories:
-            raise ValueError("delivery.prototype_first.sources.ui_base must be a technology_stack.repositories alias")
+            raise ValueError("delivery.srs_first.sources.ui_base must be a technology_stack.repositories alias")
 
 def delivery_mode(data: dict) -> str:
     """Return the delivery mode, defaulting to the standard gated flow."""

@@ -125,7 +125,7 @@ Trước từng hành động, xác định level theo rủi ro và kiểm tra q
 
 **Trước khi coding**, dùng [development readiness checklist](checklists/development-readiness.md) để xác minh G1/G2/G3 và DoR. Thiếu hoặc mâu thuẫn → `Blocked`, trừ ngoại lệ hợp lệ được ghi nhận theo checklist. AI không tự phê duyệt hoặc nới điều kiện này.
 
-**Chế độ prototype-first:** đọc `delivery` trong `.ai-sdlc/project.yaml`. Nếu là `prototype_first`, code theo [quy định prototype-first](../governance/delivery-modes/prototype-first.md): giao diện theo base frontend, thao tác theo prototype (kèm đề xuất cải tiến UX), chức năng theo SRS hoặc prototype khi không có SRS. Ghi phát sinh vào hồ sơ của giai đoạn tương ứng. AI không tự bật chế độ này và không coi hồ sơ đang trình là đã duyệt.
+**Chế độ srs-first:** đọc `delivery` trong `.ai-sdlc/project.yaml`. Nếu là `srs_first`, code theo [quy định srs-first](../governance/delivery-modes/srs-first.md): chức năng, business rule và thao tác theo SRS (nguồn chuẩn duy nhất); bố cục theo prototype làm tham chiếu giao diện (nếu có), thành phần theo base frontend, kèm đề xuất cải tiến UX. Công việc chia theo màn hình nghiệp vụ rồi phân rã tiếp. Phần SRS thiếu hoặc mâu thuẫn thì ghi câu hỏi mở, không lấy từ prototype. Ghi phát sinh vào hồ sơ của giai đoạn tương ứng. AI không tự bật chế độ này và không coi hồ sơ đang trình là đã duyệt.
 
 **Trước khi bàn giao sang 05**, AI hỗ trợ đối chiếu [PR Readiness Check](workflow.md#410-pr-readiness-check--bàn-giao-04--05), không tự xác nhận bàn giao hay phê duyệt G4.
 
