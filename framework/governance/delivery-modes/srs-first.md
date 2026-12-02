@@ -15,18 +15,18 @@ Thiếu điều kiện nào thì quay về [development readiness](../../04-deve
 
 ## 2. Quy trình 7 bước
 
-Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project khai báo prototype. Mẫu prompt của bước 2 và bước 4 để chạy trong Claude Code nằm tại [srs-first-prompts.md](srs-first-prompts.md).
+Chạy theo thứ tự. Bước 2 luôn chạy; phần đối chiếu prototype chỉ làm khi project khai báo prototype. Mẫu prompt của bước 2 và bước 4 để chạy trong Claude Code nằm tại [srs-first-prompts.md](srs-first-prompts.md).
 
 Bước 1 do script thực hiện. Bước 2–4 do AI thực hiện trực tiếp, không dùng script. Các thư mục output `docs/inputs/srs_raw/`, `gap_analysis/`, `feature_specs/`, `tasks/` được `init-project.py` tạo sẵn (rỗng).
 
-**Bước 1 – Chuyển SRS sang Markdown (script).** Script [sync_srs.py](../../../platform/scripts/sync_srs.py) đọc file SRS `.xlsx` và tạo `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` cho từng màn hình. Không dùng AI. File raw md là input của bước 2 và bước 3.
+**Bước 1 – Chuyển SRS sang Markdown (script).** Script [sync_srs.py](../../../platform/scripts/sync_srs.py) đọc file SRS `.xlsx` và tạo `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` cho từng màn hình. Không dùng AI. File raw md là input bắt buộc của bước 2.
 
-**Bước 2 – Phân tích màn hình và đối chiếu Prototype (có điều kiện).** Chỉ làm khi có prototype trong `delivery.srs_first.sources.prototype`. Input là file raw md của bước 1 và file prototype HTML; thiếu một trong hai thì dừng, vì SRS là nguồn chuẩn. AI phân tích màn hình theo SRS, đối chiếu với prototype và lập bảng khớp/thiếu/thừa/khác nhau. Mẫu prompt: [srs-first-prompts.md](srs-first-prompts.md). Output:
-- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, trạng thái `Draft`, gồm phân tích màn hình, bảng đối chiếu SRS–Prototype và danh sách Issue. Đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
+**Bước 2 – Phân tích màn hình (làm mịn raw md).** Luôn chạy. Input bắt buộc là file raw md của bước 1; thiếu file này thì dừng, vì SRS là nguồn chuẩn. Prototype là input tùy chọn, khai báo trong `delivery.srs_first.sources.prototype`. AI phân tích màn hình theo SRS. Nếu có prototype, AI đối chiếu thêm và lập bảng khớp/thiếu/thừa/khác nhau. Mẫu prompt: [srs-first-prompts.md](srs-first-prompts.md). Output:
+- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, trạng thái `Draft`, gồm phân tích màn hình. Khi có prototype thì thêm bảng đối chiếu SRS–Prototype và danh sách Issue. Đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
 - Danh sách câu hỏi/issue cần BA xác nhận, đưa vào [open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx) của Stage 01.
 
 **Bước 3 – Lập Feature Specification.** Chuyển yêu cầu thành tài liệu kỹ thuật ngắn gọn, làm đầu vào cho Developer và AI. Nội dung: toàn bộ đặc tả full-stack của màn hình theo SRS (Database, API Contract, Business Rules, UI Components, ma trận phân quyền, Message, Acceptance Criteria). Đây là tài liệu gốc sạch nhất để AI đọc khi cần ngữ cảnh nghiệp vụ của màn hình.
-- Input: output của bước 2 nếu có; nếu không có prototype thì là file raw md của bước 1.
+- Input: output của bước 2, có hoặc không có prototype.
 - Output: `docs/inputs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft` hoặc `In Review`. Không ghi `Approved`.
 
 **Bước 4 – Chia nhỏ Technical Tasks.** Input là Feature Specification của màn hình (output bước 3). Mẫu prompt: [srs-first-prompts.md](srs-first-prompts.md). Phân rã màn hình thành task theo bảy nhóm: Database, Backend/API, Business Logic, Frontend/UI, Permission, Integration, Testing. Nhóm không có nội dung trong feature spec thì không tạo task. Mỗi task ghi:
@@ -55,8 +55,8 @@ Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví d
 **Bước 7 – Developer Review.** Developer kiểm tra nghiệp vụ, kiến trúc, bảo mật, chất lượng code và xác nhận hoàn thành. AI không tự xác nhận bước này.
 
 **Khi không có prototype:**
-- Bước 2 được bỏ: không tạo gap analysis và không có câu hỏi từ đối chiếu prototype.
-- Bước 3 lấy input trực tiếp từ file raw md của bước 1.
+- Bước 2 vẫn chạy để làm mịn raw md. Không có bảng đối chiếu, Issue từ đối chiếu hay điểm chỉ có trong prototype; mục 10 của output ghi "không có prototype, không đối chiếu".
+- Bước 3 lấy input từ output bước 2, như khi có prototype.
 - Không có cải tiến UX so với prototype (mục 5). Giao diện theo SRS và base frontend.
 - Các quy tắc còn lại của chế độ (câu hỏi mở, gate, truy vết) vẫn áp dụng đầy đủ.
 

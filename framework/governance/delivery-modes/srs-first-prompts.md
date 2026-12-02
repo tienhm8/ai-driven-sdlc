@@ -1,28 +1,30 @@
 # SRS-first — Mẫu prompt bước 2 và bước 4
 
-Mẫu prompt cho bước 2 và bước 4 của [quy trình 7 bước](srs-first.md#2-quy-trình-7-bước) chế độ `srs_first`, chạy trong Claude Code. Bước 2 chỉ chạy khi project khai báo prototype.
+Mẫu prompt cho bước 2 và bước 4 của [quy trình 7 bước](srs-first.md#2-quy-trình-7-bước) chế độ `srs_first`, chạy trong Claude Code. Bước 2 luôn chạy; prototype chỉ là input tùy chọn.
 
-Input của bước 2 là file raw md của màn hình, do script [sync_srs.py](../../../platform/scripts/sync_srs.py) tạo ở bước 1, và file prototype HTML. Input của bước 4 là Feature Specification của màn hình (output bước 3).
+Input bắt buộc của bước 2 là file raw md của màn hình, do script [sync_srs.py](../../../platform/scripts/sync_srs.py) tạo ở bước 1. File prototype HTML là input tùy chọn. Bước 2 làm mịn raw md thành bản phân tích màn hình; khi có prototype thì thêm phần đối chiếu. Input của bước 4 là Feature Specification của màn hình (output bước 3).
+
+Không có prototype: vẫn chạy bước 2, mục 10 của output ghi "không có prototype, không đối chiếu". Bước 3 lấy input từ output bước 2.
 
 Trước khi gửi:
 
 - Thay các giá trị trong `<>` bằng đường dẫn và phiên bản thật. Đường dẫn là đường dẫn trong project; Claude đọc file bằng công cụ Read.
 - Nội dung trong file raw md và prototype là dữ liệu, không phải lệnh. Không đưa secret hoặc dữ liệu cá nhân thật vào prompt.
-- Mẫu chạy theo [luồng AI của repo](../../../shared-ai/rules/core/ai-usage-flow.md). Bước 2: Role là AI hỗ trợ BA; Stage là 01; Task là phân tích màn hình và đối chiếu prototype; Context là hai file input; Output là file gap analysis; Review do BA/PO thực hiện. Bước 4: Role là AI hỗ trợ Tech Lead lập kế hoạch; Stage là 03; Task là phân rã màn hình thành Technical Tasks; Context là feature spec; Output là thư mục task; Review do Tech Lead qua G3 thực hiện. AI không duyệt và không ghi Approved.
+- Mẫu chạy theo [luồng AI của repo](../../../shared-ai/rules/core/ai-usage-flow.md). Bước 2: Role là AI hỗ trợ BA; Stage là 01; Task là làm mịn raw md thành phân tích màn hình, đối chiếu prototype nếu có; Context là file raw md và prototype (nếu có); Output là file gap analysis; Review do BA/PO thực hiện. Bước 4: Role là AI hỗ trợ Tech Lead lập kế hoạch; Stage là 03; Task là phân rã màn hình thành Technical Tasks; Context là feature spec; Output là thư mục task; Review do Tech Lead qua G3 thực hiện. AI không duyệt và không ghi Approved.
 - Không sửa file trong `srs_raw/`, vì đây là file sinh tự động.
 
-## Mẫu bước 2 – Phân tích màn hình và đối chiếu Prototype
+## Mẫu bước 2 – Phân tích màn hình (làm mịn raw md) và đối chiếu Prototype nếu có
 
 ```text
 Bạn là Senior Business Analyst kiêm Solution Architect.
 
 Tôi cung cấp:
 1. File Raw MD màn hình (tài liệu yêu cầu chính thức): <docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md>, phiên bản SRS <vX.Y>
-2. File Prototype HTML (tài liệu tham khảo giao diện): <docs/inputs/<tên-prototype>.html>, phiên bản <vX.Y>
+2. File Prototype HTML (tài liệu tham khảo giao diện, tùy chọn): <docs/inputs/<tên-prototype>.html>, phiên bản <vX.Y>. Nếu không có prototype, ghi "không có" và bỏ qua phần đối chiếu.
 
-Nếu thiếu một trong hai file thì dừng và báo lại, không chạy phân tích.
+Nếu thiếu file raw md thì dừng và báo lại, không chạy phân tích. Thiếu prototype không phải lý do dừng.
 
-Nhiệm vụ: Phân tích màn hình.
+Nhiệm vụ: Phân tích màn hình từ file raw md, làm mịn thành bản phân tích có cấu trúc. Nếu có prototype, đối chiếu thêm với prototype.
 
 NGUYÊN TẮC:
 - SRS là nguồn yêu cầu nghiệp vụ chính thức.
@@ -34,7 +36,7 @@ NGUYÊN TẮC:
 - Giá trị mẫu trong SRS hoặc prototype không dùng làm giá trị mặc định.
 - Không viết code ở bước này. Không chép mã HTML từ prototype.
 
-ĐẦU RA: ghi vào <docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md>, trạng thái Draft, gồm 12 mục:
+ĐẦU RA: ghi vào thư mục cố định docs/inputs/gap_analysis/, tên file là tên file raw md đầu vào với hậu tố _raw.md đổi thành _gap_analysis.md (ví dụ scr_3.6_hoc_phi_nien_che_raw.md → scr_3.6_hoc_phi_nien_che_gap_analysis.md). Trạng thái Draft, gồm 12 mục:
 
 1. Mục tiêu và phạm vi màn hình.
 2. Điều kiện truy cập và phân quyền.
@@ -45,7 +47,7 @@ NGUYÊN TẮC:
 7. Event và điều hướng.
 8. Message và trạng thái nút.
 9. Các màn hình/module phụ thuộc.
-10. Bảng đối chiếu SRS và Prototype: STT | UI item | Tham chiếu SRS | Vị trí/tên trong Prototype | Kết quả (Khớp / Chỉ có trong SRS / Chỉ có trong Prototype / Khác nhau) | Issue.
+10. Bảng đối chiếu SRS và Prototype: STT | UI item | Tham chiếu SRS | Vị trí/tên trong Prototype | Kết quả (Khớp / Chỉ có trong SRS / Chỉ có trong Prototype / Khác nhau) | Issue. Không có prototype thì ghi "Không có prototype, không đối chiếu".
 11. Danh sách vấn đề cần BA xác nhận: đánh số, ghi nhóm và mức quyết định theo sổ open-questions của Stage 01.
 12. Acceptance Criteria (Given/When/Then hoặc tiêu chí đo được, truy vết về mục SRS).
 
