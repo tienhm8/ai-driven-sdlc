@@ -37,7 +37,7 @@ Bước 1 do script thực hiện. Bước 2–4 do AI thực hiện trực ti�
 - Phân loại: độc lập, phụ thuộc task nào, hoặc chạy song song được với task nào.
 - Expected Output.
 - Acceptance Criteria và Test Case đi kèm.
-- Màn hình, mục yêu cầu SRS, phiên bản SRS và phiên bản prototype (nếu dùng), theo mục 4.
+- Màn hình và mục yêu cầu SRS, theo mục 4.
 
 Quy tắc chung:
 - Không thêm nghiệp vụ ngoài feature spec. Phần chưa rõ thì ghi câu hỏi mở và đánh dấu chờ ở task liên quan (mục 6), không tự điền.
@@ -75,7 +75,7 @@ Prototype chỉ là tham chiếu giao diện, không phải nguồn yêu cầu v
 
 1. Lát cắt công việc là một **màn hình nghiệp vụ** được liệt kê trong SRS. Màn hình chỉ có trong prototype không tự thành lát cắt; ghi thành câu hỏi mở.
 2. Mỗi màn hình được phân rã tiếp thành task theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md): chia thành deliverable có thể kiểm chứng, gồm phát triển, tích hợp, test và tài liệu.
-3. Mỗi task ghi màn hình, mục yêu cầu trong SRS, phiên bản SRS và phiên bản prototype (nếu dùng).
+3. Mỗi task ghi màn hình và mục yêu cầu trong SRS.
 
 ## 5. Cải tiến trải nghiệm người dùng
 
@@ -129,7 +129,7 @@ Ràng buộc với AI giữ nguyên: AI không ghi `Approved`, không ghi quyế
 
 Mỗi task ghi trong [implementation summary](../../04-development/outputs/implementation-summary-template.md):
 
-- Chế độ `srs_first`, `decision_ref`, phiên bản SRS, phiên bản prototype (nếu dùng) và commit base frontend đã dùng.
+- Chế độ `srs_first`, `decision_ref` và commit base frontend đã dùng.
 - Màn hình nghiệp vụ và mục yêu cầu SRS của task.
 - Trạng thái G1/G2/G3 tại thời điểm code (ví dụ `G2: In Review v0.3`).
 - Câu hỏi mở và giả định đang chờ, cải tiến UX đã áp dụng hoặc đề xuất.
