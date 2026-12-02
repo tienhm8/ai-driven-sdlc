@@ -11,7 +11,6 @@
 | `guide-server.py` | Chạy server local, chỉ đọc, phục vụ guide và tiến độ dự án. Tham số: `--port` (mặc định `8765`), `--state-dir`. |
 | `resolve-context.py` | Xem rule, skill, reference và route dự kiến cho một Story/repo/revision. Chỉ đọc; không gọi model, không cấp quyền hoặc ghi gate. Xem [hướng dẫn cấu hình và chạy](../docs/context-resolution.md). |
 | `ai-budget.py` | Ghi hạn mức và chi phí theo Story/Feature, đối soát usage và xuất báo cáo JSON/CSV. Không gọi provider. Xem [hướng dẫn ngân sách](../docs/ai-budget.md). |
-| `sync_srs.py` | Chuyển file SRS `.xlsx` duy nhất trong `docs/inputs/` thành mỗi sheet một file `.md` trong `docs/inputs/srs_raw/`. Chỉ đọc và báo cáo file prototype `.html` nếu có. Tham số: `project_dir` (bắt buộc). Xem mục [Đồng bộ SRS](#đồng-bộ-srs). |
 
 > **Nguyên tắc:** `init-project.py` không sinh source code Backend/Frontend. Các repository code được tạo riêng theo công nghệ và quy trình khởi tạo tương ứng. Script này chỉ chịu trách nhiệm tạo workspace, cấu trúc tài liệu và cấu hình AI-Driven SDLC.
 
@@ -74,53 +73,6 @@ python3 platform/scripts/init-project.py \
 ## Hồ sơ Project Management
 
 Mặc định, init tạo charter `Draft`, hướng dẫn và các register `No entries` trong `docs/project-management/`. Dùng `_templates/` cho hồ sơ chi tiết, báo cáo trạng thái và closeout. `.ai-sdlc/project.yaml` là nguồn cấu hình platform; phạm vi, KPI, baseline và thẩm quyền thuộc charter đã duyệt. `--no-project-management` bỏ qua toàn bộ phần này. Xem [Project Management](../../framework/project-management/README.md).
-
-## Đồng bộ SRS
-
-`sync_srs.py` đọc `<project>/docs/inputs/`, không ghi gì ngoài `docs/inputs/srs_raw/`. Script dùng `openpyxl` và `Pillow`, đã khai báo trong `platform/requirements.txt`; cài theo hướng dẫn ở [Cách chạy script](#cách-chạy-script).
-
-```bash
-python3 platform/scripts/sync_srs.py projects/<project-id>
-```
-
-Quy tắc đầu vào:
-
-- `docs/inputs/` phải có đúng một file `.xlsx`. Thiếu hoặc có nhiều file thì script báo lỗi và thoát với mã `1`.
-- Tối đa một file `.html` prototype. Script đọc nguyên file và báo số ký tự, không tạo output theo màn.
-- File tạm `~$*` và `.~lock*` bị bỏ qua.
-
-Quy tắc đặt tên file `.md`, theo sheet:
-
-| Sheet | Tên file |
-|---|---|
-| Bắt đầu bằng `<số>.<số> <tên>`, ví dụ `3.6 Học phí niên chế` | `scr_3.6_hoc_phi_nien_che_raw.md` |
-| Tên chứa `danh mục`, `nguồn dữ liệu` hoặc `dữ liệu` | `ref_<slug>_raw.md` |
-| Sheet khác | `00_<slug>_raw.md` |
-
-`slug` là tên không dấu, chữ thường, các ký tự khác thay bằng `_`. Phần trong ngoặc đơn của tên sheet bị bỏ.
-
-Ảnh trong sheet màn hình (`<số>.<số> <tên>`):
-
-- Mọi ảnh nằm trong sheet, gồm ảnh của mục `3. Layout màn hình` và ảnh khác, được lưu vào `docs/inputs/srs_raw/assets/<mã màn>/dong<N>_<thứ tự>.<png|jpg|gif>`. Thứ tự đánh số theo dòng rồi theo cột, bắt đầu từ 1 cho mỗi dòng.
-- Trong file `scr_<mã>_*_raw.md`, mỗi ảnh được thêm thành `![Ảnh dòng N](assets/<mã màn>/...)` ngay sau dòng `## Dòng N` mà ảnh neo vào. Đường dẫn tương đối với `srs_raw/`.
-- Ảnh trong sheet không phải màn hình bị bỏ qua và in cảnh báo ra stderr.
-- Ảnh có toạ độ tuyệt đối (không neo vào ô) không xác định được dòng nên bị bỏ qua và in cảnh báo.
-- Ảnh định dạng khác `png`, `gif`, `jpeg` được lưu dưới dạng `png`.
-- Hai sheet cùng mã màn mà đều có ảnh thì script báo lỗi, vì thư mục `assets/<mã màn>/` sẽ bị trộn.
-- Thiếu Pillow trong khi SRS có ảnh thì script báo lỗi và không ghi file nào.
-
-Hành vi khi ghi:
-
-- Mọi sheet và ảnh được đọc vào bộ nhớ trước. Nếu workbook lỗi, script không ghi file nào.
-- Hai sheet cùng sinh một tên file thì script báo lỗi; đổi tên một trong hai sheet rồi chạy lại.
-- File trùng tên được ghi đè và in `[OVERWRITE]`. File `srs_raw/` của sheet hoặc ảnh đã xóa không bị xóa; hãy xóa tay nếu cần, kể cả thư mục `assets/<mã màn>/` cũ.
-- Mỗi file có dòng comment nguồn, tiêu đề là tên sheet, và mỗi dòng có dữ liệu thành mục `## Dòng N` với các ô dạng `- [Cột] giá trị`.
-
-File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn thay đổi nội dung, sửa file SRS gốc rồi chạy lại script.
-
-Mã thoát: `0` khi thành công, `1` khi có lỗi (thông báo in ra stderr với tiền tố `error:`). Script không phê duyệt, không đánh dấu gate và không ghi quyết định.
-
-Các bước 2–4 của chế độ `srs_first` (đối chiếu prototype, feature spec, chia task) do AI thực hiện trực tiếp, không có script. Xem [srs-first](../../framework/governance/delivery-modes/srs-first.md).
 
 ## Outputs của QA, Deployment và Monitoring
 
