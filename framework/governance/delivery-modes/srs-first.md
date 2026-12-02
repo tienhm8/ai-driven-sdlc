@@ -15,30 +15,38 @@ Thiếu điều kiện nào thì quay về [development readiness](../../04-deve
 
 ## 2. Quy trình 7 bước
 
-Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project khai báo prototype.
+Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project khai báo prototype. Mẫu prompt của bước 2 và bước 4 để chạy trong Claude Code nằm tại [srs-first-prompts.md](srs-first-prompts.md).
 
-Bước 2–4 do AI thực hiện trực tiếp, không dùng script. Các thư mục output `docs/inputs/srs_raw/`, `gap_analysis/`, `feature_specs/`, `tasks/` được `init-project.py` tạo sẵn (rỗng).
+Bước 1 do script thực hiện. Bước 2–4 do AI thực hiện trực tiếp, không dùng script. Các thư mục output `docs/inputs/srs_raw/`, `gap_analysis/`, `feature_specs/`, `tasks/` được `init-project.py` tạo sẵn (rỗng).
 
-**Bước 1 – Phân tích SRS.** AI đọc đúng sheet/màn hình đã chuyển từ SRS `.xlsx` sang `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` (do [sync_srs.py](../../../platform/scripts/sync_srs.py) tạo). Output: kết quả phân tích màn hình, làm input cho bước 2 hoặc bước 3.
+**Bước 1 – Chuyển SRS sang Markdown (script).** Script [sync_srs.py](../../../platform/scripts/sync_srs.py) đọc file SRS `.xlsx` và tạo `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` cho từng màn hình. Không dùng AI. File raw md là input của bước 2 và bước 3.
 
-**Bước 2 – Đối chiếu Prototype (có điều kiện).** Chỉ làm khi có prototype trong `delivery.srs_first.sources.prototype`. AI xác định các thành phần giao diện, đối chiếu với SRS và lập danh sách điểm thiếu, thừa, khác nhau. Output:
-- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
+**Bước 2 – Phân tích màn hình và đối chiếu Prototype (có điều kiện).** Chỉ làm khi có prototype trong `delivery.srs_first.sources.prototype`. Input là file raw md của bước 1 và file prototype HTML; thiếu một trong hai thì dừng, vì SRS là nguồn chuẩn. AI phân tích màn hình theo SRS, đối chiếu với prototype và lập bảng khớp/thiếu/thừa/khác nhau. Mẫu prompt: [srs-first-prompts.md](srs-first-prompts.md). Output:
+- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, trạng thái `Draft`, gồm phân tích màn hình, bảng đối chiếu SRS–Prototype và danh sách Issue. Đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
 - Danh sách câu hỏi/issue cần BA xác nhận, đưa vào [open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx) của Stage 01.
 
 **Bước 3 – Lập Feature Specification.** Chuyển yêu cầu thành tài liệu kỹ thuật ngắn gọn, làm đầu vào cho Developer và AI. Nội dung: toàn bộ đặc tả full-stack của màn hình theo SRS (Database, API Contract, Business Rules, UI Components, ma trận phân quyền, Message, Acceptance Criteria). Đây là tài liệu gốc sạch nhất để AI đọc khi cần ngữ cảnh nghiệp vụ của màn hình.
-- Input: output của bước 2 nếu có; nếu không có prototype thì là output của bước 1.
+- Input: output của bước 2 nếu có; nếu không có prototype thì là file raw md của bước 1.
 - Output: `docs/inputs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft` hoặc `In Review`. Không ghi `Approved`.
 
-**Bước 4 – Chia nhỏ Technical Tasks.** Tách thành Database, API, Frontend, Business Logic, Permission, Test. Mỗi task ghi:
-- Task ID.
-- Phạm vi file cần sửa.
-- Input, trỏ đúng mục trong feature spec (ví dụ `scr_3.6_feature_spec.md`, mục API Contract).
+**Bước 4 – Chia nhỏ Technical Tasks.** Input là Feature Specification của màn hình (output bước 3). Mẫu prompt: [srs-first-prompts.md](srs-first-prompts.md). Phân rã màn hình thành task theo bảy nhóm: Database, Backend/API, Business Logic, Frontend/UI, Permission, Integration, Testing. Nhóm không có nội dung trong feature spec thì không tạo task. Mỗi task ghi:
+- Task ID, dạng `TASK-NNNN`. Số thứ tự duy nhất trong project theo [quy ước ID](../../standards/metadata/id-conventions.md), không đánh lại từ 0001 cho mỗi màn.
+- Tên task, mục tiêu và phạm vi công việc.
+- File/module dự kiến bị ảnh hưởng.
+- Input/Dependency: trỏ đúng mục trong feature spec (ví dụ `scr_3.6_feature_spec.md`, mục API Contract), kèm task phụ thuộc nếu có.
+- Phân loại: độc lập, phụ thuộc task nào, hoặc chạy song song được với task nào.
 - Expected Output.
-- Test Case đi kèm.
+- Acceptance Criteria và Test Case đi kèm.
+- Màn hình, mục yêu cầu SRS, phiên bản SRS và phiên bản prototype (nếu dùng), theo mục 4.
 
-Mục tiêu: mỗi task khoảng 100k token. Ghi rõ task nào chạy song song được. Theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md).
+Quy tắc chung:
+- Không thêm nghiệp vụ ngoài feature spec. Phần chưa rõ thì ghi câu hỏi mở và đánh dấu chờ ở task liên quan (mục 6), không tự điền.
+- Ưu tiên tái sử dụng module và component có sẵn (base frontend, module backend hiện có). Chỉ tạo mới khi không có phương án phù hợp, và ghi rõ lý do.
+- Không tạo task trùng giữa các màn: trước khi tạo, đọc các folder `scr_*_tasks/` đã có; công việc đã có thì tham chiếu task đó.
+- Mỗi task khoảng 100k token; task lớn hơn thì tách tiếp.
+- Task nhóm Integration có tác động thật tới hệ thống ngoài cần G2 trước khi thực thi (mục 10).
 
-Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví dụ `scr_3.6_tasks/` cho màn 3.6). Trong folder là một file cho mỗi task, đặt tên `TASK-NNNN_<lớp>.md`, với `<lớp>` là một trong `database`, `api`, `frontend`, `business_logic`, `permission`, `test`.
+Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví dụ `scr_3.6_tasks/` cho màn 3.6). Trong folder là một file cho mỗi task, đặt tên `TASK-NNNN_<lớp>.md`, với `<lớp>` là một trong `database`, `api`, `frontend`, `business_logic`, `permission`, `integration`, `test`. Trạng thái `Draft` hoặc `In Review`, không ghi `Approved`. Tech Lead duyệt G3 song song theo mục 7. Theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md).
 
 **Bước 5 – AI thực hiện từng task.** Mỗi lần giao một task có phạm vi, input và output rõ ràng. Không giao cả Feature trong một prompt. Prompt có thể chạy trên agent hoặc session khác nhau.
 
@@ -48,7 +56,7 @@ Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví d
 
 **Khi không có prototype:**
 - Bước 2 được bỏ: không tạo gap analysis và không có câu hỏi từ đối chiếu prototype.
-- Bước 3 lấy input trực tiếp từ output của bước 1.
+- Bước 3 lấy input trực tiếp từ file raw md của bước 1.
 - Không có cải tiến UX so với prototype (mục 5). Giao diện theo SRS và base frontend.
 - Các quy tắc còn lại của chế độ (câu hỏi mở, gate, truy vết) vẫn áp dụng đầy đủ.
 
