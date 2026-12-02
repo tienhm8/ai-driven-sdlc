@@ -79,7 +79,7 @@ Mặc định, init tạo charter `Draft`, hướng dẫn và các register `No 
 
 ## Đồng bộ SRS
 
-`sync_srs.py` đọc `<project>/docs/inputs/`, không ghi gì ngoài `docs/inputs/srs_raw/`. Script dùng `openpyxl`, đã khai báo trong `platform/requirements.txt`; cài theo hướng dẫn ở [Cách chạy script](#cách-chạy-script).
+`sync_srs.py` đọc `<project>/docs/inputs/`, không ghi gì ngoài `docs/inputs/srs_raw/`. Script dùng `openpyxl` và `Pillow`, đã khai báo trong `platform/requirements.txt`; cài theo hướng dẫn ở [Cách chạy script](#cách-chạy-script).
 
 ```bash
 python3 platform/scripts/sync_srs.py projects/<project-id>
@@ -101,11 +101,21 @@ Quy tắc đặt tên file `.md`, theo sheet:
 
 `slug` là tên không dấu, chữ thường, các ký tự khác thay bằng `_`. Phần trong ngoặc đơn của tên sheet bị bỏ.
 
+Ảnh trong sheet màn hình (`<số>.<số> <tên>`):
+
+- Mọi ảnh nằm trong sheet, gồm ảnh của mục `3. Layout màn hình` và ảnh khác, được lưu vào `docs/inputs/srs_raw/assets/<mã màn>/dong<N>_<thứ tự>.<png|jpg|gif>`. Thứ tự đánh số theo dòng rồi theo cột, bắt đầu từ 1 cho mỗi dòng.
+- Trong file `scr_<mã>_*_raw.md`, mỗi ảnh được thêm thành `![Ảnh dòng N](assets/<mã màn>/...)` ngay sau dòng `## Dòng N` mà ảnh neo vào. Đường dẫn tương đối với `srs_raw/`.
+- Ảnh trong sheet không phải màn hình bị bỏ qua và in cảnh báo ra stderr.
+- Ảnh có toạ độ tuyệt đối (không neo vào ô) không xác định được dòng nên bị bỏ qua và in cảnh báo.
+- Ảnh định dạng khác `png`, `gif`, `jpeg` được lưu dưới dạng `png`.
+- Hai sheet cùng mã màn mà đều có ảnh thì script báo lỗi, vì thư mục `assets/<mã màn>/` sẽ bị trộn.
+- Thiếu Pillow trong khi SRS có ảnh thì script báo lỗi và không ghi file nào.
+
 Hành vi khi ghi:
 
-- Mọi sheet được render trong bộ nhớ trước. Nếu workbook lỗi, script không ghi file nào.
+- Mọi sheet và ảnh được đọc vào bộ nhớ trước. Nếu workbook lỗi, script không ghi file nào.
 - Hai sheet cùng sinh một tên file thì script báo lỗi; đổi tên một trong hai sheet rồi chạy lại.
-- File trùng tên được ghi đè và in `[OVERWRITE]`. File `srs_raw/` của sheet đã xóa không bị xóa; hãy xóa tay nếu cần.
+- File trùng tên được ghi đè và in `[OVERWRITE]`. File `srs_raw/` của sheet hoặc ảnh đã xóa không bị xóa; hãy xóa tay nếu cần, kể cả thư mục `assets/<mã màn>/` cũ.
 - Mỗi file có dòng comment nguồn, tiêu đề là tên sheet, và mỗi dòng có dữ liệu thành mục `## Dòng N` với các ô dạng `- [Cột] giá trị`.
 
 File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn thay đổi nội dung, sửa file SRS gốc rồi chạy lại script.

@@ -4,23 +4,36 @@ import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from openpyxl import Workbook
+from openpyxl.drawing.image import Image as XLImage
+from PIL import Image as PILImage
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "sync_srs.py"
 spec = importlib.util.spec_from_file_location("sync_srs", SCRIPT)
 ss = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ss)
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-def write_workbook(path: Path, sheets: dict[str, list[list]]):
+
+def write_workbook(path: Path, sheets: dict[str, list[list]], images: dict[str, list[tuple[str, Path]]] | None = None):
+    """images: sheet title -> [(anchor cell, PNG file)]."""
     wb = Workbook()
     wb.remove(wb.active)
     for title, rows in sheets.items():
         ws = wb.create_sheet(title)
         for row in rows:
             ws.append(row)
+        for anchor, png in (images or {}).get(title, []):
+            ws.add_image(XLImage(str(png)), anchor)
     wb.save(path)
+
+
+def write_png(path: Path, color=(200, 30, 30)) -> Path:
+    PILImage.new("RGB", (8, 8), color).save(path, format="PNG")
+    return path
 
 
 class SyncSrsTests(TestCase):
@@ -31,11 +44,15 @@ class SyncSrsTests(TestCase):
         self.inputs = self.project / "docs" / "inputs"
         self.inputs.mkdir(parents=True)
         self.raw = self.inputs / "srs_raw"
+        self.png = write_png(Path(tmp.name) / "layout.png")
+        self.other_png = write_png(Path(tmp.name) / "other.png", color=(30, 30, 200))
+        self.stderr = ""
 
     def run_sync(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = ss.main([str(self.project)])
+        self.stderr = err.getvalue()
         return code, out.getvalue()
 
     def test_output_names_follow_the_convention(self):
@@ -104,3 +121,54 @@ class SyncSrsTests(TestCase):
         (self.inputs / ".~lock.SRS.xlsx#").write_text("lock", encoding="utf-8")
         code, out = self.run_sync()
         self.assertEqual(code, 0, out)
+
+    def test_screen_images_are_saved_under_assets_and_referenced_in_their_row(self):
+        sheet = "3.6 Học phí niên chế"
+        write_workbook(
+            self.inputs / "SRS.xlsx",
+            {sheet: [["Mã", "Mức thu"], ["HP-NC-01", 1000]]},
+            # Row 5 has no cell text; the image must still produce a row with a reference.
+            # Two images share row 5: B5 (blue) must come first because it is left of D5 (red).
+            {sheet: [("D5", self.png), ("B5", self.other_png)]},
+        )
+        code, out = self.run_sync()
+        self.assertEqual(code, 0, out)
+
+        assets_dir = self.raw / "assets" / "3.6"
+        self.assertEqual(sorted(p.name for p in assets_dir.iterdir()), ["dong5_1.png", "dong5_2.png"])
+        self.assertEqual((assets_dir / "dong5_1.png").read_bytes(), self.other_png.read_bytes())
+        self.assertEqual((assets_dir / "dong5_2.png").read_bytes(), self.png.read_bytes())
+
+        content = (self.raw / "scr_3.6_hoc_phi_nien_che_raw.md").read_text(encoding="utf-8")
+        self.assertIn("![Ảnh dòng 5](assets/3.6/dong5_1.png)", content)
+        self.assertIn("![Ảnh dòng 5](assets/3.6/dong5_2.png)", content)
+        self.assertLess(content.index("## Dòng 2"), content.index("![Ảnh dòng 5](assets/3.6/dong5_1.png)"))
+        self.assertIn("[CREATE]", out)
+
+    def test_image_in_non_screen_sheet_is_skipped_with_warning(self):
+        sheet = "Quy ước viết SRS"
+        write_workbook(self.inputs / "SRS.xlsx", {sheet: [["x"]]}, {sheet: [("A2", self.png)]})
+        code, out = self.run_sync()
+        self.assertEqual(code, 0, out)
+        self.assertFalse((self.raw / "assets").exists())
+        self.assertIn("không phải sheet màn hình", self.stderr)
+        self.assertNotIn("![", (self.raw / "00_quy_uoc_viet_srs_raw.md").read_text(encoding="utf-8"))
+
+    def test_two_screen_sheets_with_images_for_same_code_fail_without_writing(self):
+        write_workbook(
+            self.inputs / "SRS.xlsx",
+            {"3.6 Học phí": [["x"]], "3.6 Học phí khác": [["y"]]},
+            {"3.6 Học phí": [("A1", self.png)], "3.6 Học phí khác": [("A1", self.png)]},
+        )
+        code, out = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("cùng mã màn 3.6", self.stderr)
+        self.assertFalse(self.raw.exists())
+
+    def test_images_without_pillow_fail_without_writing(self):
+        write_workbook(self.inputs / "SRS.xlsx", {"3.6 Học phí": [["x"]]}, {"3.6 Học phí": [("A1", self.png)]})
+        with patch.object(ss, "PILImage", None):
+            code, out = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("thiếu Pillow", self.stderr)
+        self.assertFalse(self.raw.exists())
