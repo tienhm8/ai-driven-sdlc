@@ -13,7 +13,46 @@ Cấu hình và người được bật: xem [Delivery Modes](README.md).
 
 Thiếu điều kiện nào thì quay về [development readiness](../../04-development/checklists/development-readiness.md) của chế độ `standard`.
 
-## 2. Nguồn sự thật khi code
+## 2. Quy trình 7 bước
+
+Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project khai báo prototype.
+
+Bước 2–4 do AI thực hiện trực tiếp, không dùng script. Các thư mục output `docs/inputs/srs_raw/`, `gap_analysis/`, `feature_specs/`, `tasks/` được `init-project.py` tạo sẵn (rỗng).
+
+**Bước 1 – Phân tích SRS.** AI đọc đúng sheet/màn hình đã chuyển từ SRS `.xlsx` sang `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` (do [sync_srs.py](../../../platform/scripts/sync_srs.py) tạo). Output: kết quả phân tích màn hình, làm input cho bước 2 hoặc bước 3.
+
+**Bước 2 – Đối chiếu Prototype (có điều kiện).** Chỉ làm khi có prototype trong `delivery.srs_first.sources.prototype`. AI xác định các thành phần giao diện, đối chiếu với SRS và lập danh sách điểm thiếu, thừa, khác nhau. Output:
+- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
+- Danh sách câu hỏi/issue cần BA xác nhận, đưa vào [open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx) của Stage 01.
+
+**Bước 3 – Lập Feature Specification.** Chuyển yêu cầu thành tài liệu kỹ thuật ngắn gọn, làm đầu vào cho Developer và AI. Nội dung: toàn bộ đặc tả full-stack của màn hình theo SRS (Database, API Contract, Business Rules, UI Components, ma trận phân quyền, Message, Acceptance Criteria). Đây là tài liệu gốc sạch nhất để AI đọc khi cần ngữ cảnh nghiệp vụ của màn hình.
+- Input: output của bước 2 nếu có; nếu không có prototype thì là output của bước 1.
+- Output: `docs/inputs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft` hoặc `In Review`. Không ghi `Approved`.
+
+**Bước 4 – Chia nhỏ Technical Tasks.** Tách thành Database, API, Frontend, Business Logic, Permission, Test. Mỗi task ghi:
+- Task ID.
+- Phạm vi file cần sửa.
+- Input, trỏ đúng mục trong feature spec (ví dụ `scr_3.6_feature_spec.md`, mục API Contract).
+- Expected Output.
+- Test Case đi kèm.
+
+Mục tiêu: mỗi task khoảng 100k token. Ghi rõ task nào chạy song song được. Theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md).
+
+Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví dụ `scr_3.6_tasks/` cho màn 3.6). Trong folder là một file cho mỗi task, đặt tên `TASK-NNNN_<lớp>.md`, với `<lớp>` là một trong `database`, `api`, `frontend`, `business_logic`, `permission`, `test`.
+
+**Bước 5 – AI thực hiện từng task.** Mỗi lần giao một task có phạm vi, input và output rõ ràng. Không giao cả Feature trong một prompt. Prompt có thể chạy trên agent hoặc session khác nhau.
+
+**Bước 6 – AI tự kiểm tra.** Chạy test, kiểm tra code, đối chiếu Acceptance Criteria trong feature spec và rà soát các trường hợp ngoại lệ.
+
+**Bước 7 – Developer Review.** Developer kiểm tra nghiệp vụ, kiến trúc, bảo mật, chất lượng code và xác nhận hoàn thành. AI không tự xác nhận bước này.
+
+**Khi không có prototype:**
+- Bước 2 được bỏ: không tạo gap analysis và không có câu hỏi từ đối chiếu prototype.
+- Bước 3 lấy input trực tiếp từ output của bước 1.
+- Không có cải tiến UX so với prototype (mục 5). Giao diện theo SRS và base frontend.
+- Các quy tắc còn lại của chế độ (câu hỏi mở, gate, truy vết) vẫn áp dụng đầy đủ.
+
+## 3. Nguồn sự thật khi code
 
 | Khía cạnh | Nguồn chính | Khi nguồn chính thiếu hoặc mâu thuẫn |
 |---|---|---|
@@ -24,13 +63,13 @@ Thiếu điều kiện nào thì quay về [development readiness](../../04-deve
 
 Prototype chỉ là tham chiếu giao diện, không phải nguồn yêu cầu và không phải code để chép. Không lấy business rule hay thao tác từ prototype; phần prototype thể hiện mà SRS chưa có thì ghi thành câu hỏi mở. Giá trị mẫu trong SRS hoặc prototype không dùng làm giá trị mặc định hay dữ liệu chuẩn.
 
-## 3. Chia công việc theo màn hình nghiệp vụ
+## 4. Chia công việc theo màn hình nghiệp vụ
 
 1. Lát cắt công việc là một **màn hình nghiệp vụ** được liệt kê trong SRS. Màn hình chỉ có trong prototype không tự thành lát cắt; ghi thành câu hỏi mở.
 2. Mỗi màn hình được phân rã tiếp thành task theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md): chia thành deliverable có thể kiểm chứng, gồm phát triển, tích hợp, test và tài liệu.
 3. Mỗi task ghi màn hình, mục yêu cầu trong SRS, phiên bản SRS và phiên bản prototype (nếu dùng).
 
-## 4. Cải tiến trải nghiệm người dùng
+## 5. Cải tiến trải nghiệm người dùng
 
 Khi giao diện trong prototype có thể làm tốt hơn (ít bước hơn, phản hồi rõ hơn, tránh mất dữ liệu, dễ tiếp cận hơn, nhất quán với base frontend), AI đề xuất cải tiến và ghi vào implementation summary, mục "Đề xuất cải tiến UX".
 
@@ -41,7 +80,7 @@ Khi giao diện trong prototype có thể làm tốt hơn (ít bước hơn, ph�
 
 Cải tiến làm đổi business rule, quyền, dữ liệu hoặc kết quả nghiệp vụ luôn là câu hỏi mở cho PO, không tự áp dụng.
 
-## 5. Xác nhận bổ sung trong lúc phát triển
+## 6. Xác nhận bổ sung trong lúc phát triển
 
 Phát sinh trong lúc code được ghi vào artifact chuẩn của giai đoạn tương ứng, không lập sổ riêng:
 
@@ -56,7 +95,7 @@ Mỗi câu trả lời cập nhật vào hồ sơ là một thay đổi của b�
 
 Khi còn câu hỏi mở: làm phần giao diện và đánh dấu chờ ở chỗ liên quan (ví dụ `TODO(OQ-0012)`), không tự điền logic nghiệp vụ. Phần đã rõ thì code bình thường.
 
-## 6. Gate trong chế độ này
+## 7. Gate trong chế độ này
 
 Gate không bị bỏ. Chỉ thời điểm chặn thay đổi:
 
@@ -72,13 +111,13 @@ Baseline yêu cầu là SRS. Prototype không thuộc baseline duyệt.
 
 Ràng buộc với AI giữ nguyên: AI không ghi `Approved`, không ghi quyết định gate, không đổi "baseline tạm" thành baseline đã duyệt. "Triển khai như đã duyệt" nghĩa là code tiếp tục theo bản đang trình, không phải bản đó được duyệt.
 
-## 7. Khi gate duyệt có thay đổi
+## 8. Khi gate duyệt có thay đổi
 
 - Gate `approved`: đối chiếu phiên bản được duyệt với phiên bản code đã dùng. Có khác biệt thì cập nhật code và ghi trong implementation summary.
 - Gate `changes_requested` hoặc `rejected`: cập nhật hồ sơ, sửa code theo; phần đã merge cần sửa thì mở PR mới qua G4. Chi phí làm lại đã được chấp nhận khi bật chế độ.
 - Thay đổi sau approval vẫn theo quy tắc [gate policy](../human-review-gates/gate-policy.md#quy-tắc): approval chỉ có hiệu lực với đúng phiên bản.
 
-## 8. Truy vết
+## 9. Truy vết
 
 Mỗi task ghi trong [implementation summary](../../04-development/outputs/implementation-summary-template.md):
 
@@ -87,7 +126,7 @@ Mỗi task ghi trong [implementation summary](../../04-development/outputs/imple
 - Trạng thái G1/G2/G3 tại thời điểm code (ví dụ `G2: In Review v0.3`).
 - Câu hỏi mở và giả định đang chờ, cải tiến UX đã áp dụng hoặc đề xuất.
 
-## 9. Giới hạn
+## 10. Giới hạn
 
 - Không áp dụng cho thay đổi bảo mật trọng yếu, migration dữ liệu thật hoặc tích hợp hệ thống ngoài có tác động thật; các việc này vẫn cần G2 trước khi thực thi.
 - Không cấp quyền mới cho AI. Mức autonomy theo [chính sách mức tự chủ](../ai-governance/ai-autonomy-levels.md).
