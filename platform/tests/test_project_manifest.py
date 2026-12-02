@@ -450,38 +450,43 @@ class ProjectManifestTests(TestCase):
                 codes = {i["code"] for i in validate_project(self.project)}
                 self.assertIn("INVALID_METADATA", codes)
 
-    def test_delivery_mode_defaults_to_standard_and_accepts_prototype_first(self):
+    def test_delivery_mode_defaults_to_standard_and_accepts_srs_first(self):
         self.assertEqual(delivery_mode(self.versioned()), "standard")
         self.assertEqual(delivery_mode(self.versioned(delivery={"mode": "standard"})), "standard")
         data = self.versioned(
             technology_stack={"repositories": {"fe": {"react": "19.2.3"}}},
-            delivery={"mode": "prototype_first", "decision_ref": "DEC-0002", "prototype_first": {
-                "sources": {"prototype": "docs/inputs/proto.html", "ui_base": "fe"},
+            delivery={"mode": "srs_first", "decision_ref": "DEC-0002", "srs_first": {
+                "sources": {"srs": "docs/inputs/srs.xlsx", "prototype": "docs/inputs/proto.html", "ui_base": "fe"},
                 "deferred_gates": ["G1", "G2"], "ux_improvements": "propose_only",
                 "merge_policy": "after_deferred_gates"}})
-        self.assertEqual(delivery_mode(data), "prototype_first")
-        self.versioned(delivery={"mode": "prototype_first", "decision_ref": "DEC-1",
-                                 "prototype_first": {"sources": {"srs": "srs.xlsx"}}})
+        self.assertEqual(delivery_mode(data), "srs_first")
+        self.versioned(delivery={"mode": "srs_first", "decision_ref": "DEC-1",
+                                 "srs_first": {"sources": {"srs": "srs.xlsx"}}})
 
-    def test_delivery_rejects_invalid_prototype_first(self):
-        def pf(**options):
-            return {"mode": "prototype_first", "decision_ref": "DEC-1",
-                    "prototype_first": {"sources": {"srs": "srs.xlsx"}, **options}}
+    def test_delivery_rejects_invalid_srs_first(self):
+        def srs(**options):
+            return {"mode": "srs_first", "decision_ref": "DEC-1",
+                    "srs_first": {"sources": {"srs": "srs.xlsx"}, **options}}
         bad = [
             {"mode": "fast"},
+            {"mode": "prototype_first", "decision_ref": "DEC-1",
+             "srs_first": {"sources": {"srs": "srs.xlsx"}}},
             {"mode": "standard", "extra": 1},
-            {"mode": "prototype_first", "prototype_first": {"sources": {"srs": "s"}}},
-            {"mode": "prototype_first", "decision_ref": "DEC-1"},
-            pf(sources={"ui_base": "fe"}),
-            pf(sources={"srs": "../outside.xlsx"}),
-            pf(sources={"srs": "/abs.xlsx"}),
-            pf(sources={"srs": "s", "ui_base": "missing"}),
-            pf(deferred_gates=["G4"]),
-            pf(deferred_gates=[]),
-            pf(deferred_gates=["G1", "G1"]),
-            pf(ux_improvements="auto"),
-            pf(merge_policy="never"),
-            pf(skip_gates=True),
+            {"mode": "srs_first", "srs_first": {"sources": {"srs": "s"}}},
+            {"mode": "srs_first", "decision_ref": "DEC-1"},
+            {"mode": "srs_first", "decision_ref": "DEC-1", "srs_first": {"sources": {"prototype": "p.html"}}},
+            srs(sources={"ui_base": "fe"}),
+            srs(sources={"srs": "../outside.xlsx"}),
+            srs(sources={"srs": "/abs.xlsx"}),
+            srs(sources={"srs": "s", "prototype": "../p.html"}),
+            srs(sources={"srs": "s", "ui_base": "missing"}),
+            srs(sources={"srs": "s", "other": "x"}),
+            srs(deferred_gates=["G4"]),
+            srs(deferred_gates=[]),
+            srs(deferred_gates=["G1", "G1"]),
+            srs(ux_improvements="auto"),
+            srs(merge_policy="never"),
+            srs(skip_gates=True),
         ]
         for delivery in bad:
             with self.subTest(delivery=delivery):

@@ -10,8 +10,8 @@
 - Cách tiếp cận kỹ thuật:
 - Component/file đã thay đổi:
 
-## Chế độ prototype-first (nếu áp dụng)
-| Decision ref | Prototype / SRS (phiên bản) | Base frontend (commit) | Trạng thái G1 / G2 / G3 khi code |
+## Chế độ srs-first (nếu áp dụng)
+| Decision ref | SRS (phiên bản) / Prototype (phiên bản, nếu có) | Base frontend (commit) | Trạng thái G1 / G2 / G3 khi code |
 |---|---|---|---|
 | | | | |
 
