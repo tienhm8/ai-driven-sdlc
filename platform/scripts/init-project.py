@@ -552,8 +552,9 @@ def init_project(
         if include_project_management:
             initialize_project_management(framework_dir, docs_dir)
 
-        # 8b. Feature specs, one file per screen, written after SRS sync.
-        create_directory(docs_dir / "feature_specs")
+        # 8b. Empty input folders for the srs_first steps (content is written by the steps, not by scripts).
+        for folder in ("srs_raw", "gap_analysis", "feature_specs", "tasks"):
+            create_directory(docs_dir / "inputs" / folder)
 
         # 9. Project README.
         write_if_missing(

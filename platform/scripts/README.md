@@ -12,8 +12,6 @@
 | `resolve-context.py` | Xem rule, skill, reference và route dự kiến cho một Story/repo/revision. Chỉ đọc; không gọi model, không cấp quyền hoặc ghi gate. Xem [hướng dẫn cấu hình và chạy](../docs/context-resolution.md). |
 | `ai-budget.py` | Ghi hạn mức và chi phí theo Story/Feature, đối soát usage và xuất báo cáo JSON/CSV. Không gọi provider. Xem [hướng dẫn ngân sách](../docs/ai-budget.md). |
 | `sync_srs.py` | Chuyển file SRS `.xlsx` duy nhất trong `docs/inputs/` thành mỗi sheet một file `.md` trong `docs/inputs/srs_raw/`. Chỉ đọc và báo cáo file prototype `.html` nếu có. Tham số: `project_dir` (bắt buộc). Xem mục [Đồng bộ SRS](#đồng-bộ-srs). |
-| `gap_analysis.py` | Bước 2 của chế độ `srs_first`: đối chiếu từng màn trong `srs_raw/` với prototype `.html` đã khai báo, ghi `docs/inputs/gap_analysis/`. Tham số: `project_dir` (bắt buộc). Không khai báo prototype thì bỏ qua. Xem mục [Đối chiếu prototype](#đối-chiếu-prototype). |
-| `feature_spec.py` | Bước 3 của chế độ `srs_first`: ghép feature spec `Draft` cho một màn từ `srs_raw/`, ghi `docs/feature_specs/scr_<mã>_feature_spec.md`. Tham số: `project_dir`, `--screen` (bắt buộc), `--force`. Xem mục [Lập feature spec](#lập-feature-spec). |
 
 > **Nguyên tắc:** `init-project.py` không sinh source code Backend/Frontend. Các repository code được tạo riêng theo công nghệ và quy trình khởi tạo tương ứng. Script này chỉ chịu trách nhiệm tạo workspace, cấu trúc tài liệu và cấu hình AI-Driven SDLC.
 
@@ -122,36 +120,7 @@ File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn tha
 
 Mã thoát: `0` khi thành công, `1` khi có lỗi (thông báo in ra stderr với tiền tố `error:`). Script không phê duyệt, không đánh dấu gate và không ghi quyết định.
 
-## Đối chiếu prototype
-
-`gap_analysis.py` thực hiện Bước 2 của [chế độ srs_first](../../framework/governance/delivery-modes/srs-first.md). Bước này chỉ chạy khi `.ai-sdlc/project.yaml` khai báo `delivery.srs_first.sources.prototype`. Không khai báo thì script in `[SKIP]` và thoát với mã `0`, không ghi gì.
-
-```bash
-python3 platform/scripts/gap_analysis.py projects/<project-id>
-```
-
-- Đọc `.ai-sdlc/project.yaml` và kiểm tra bằng `validate_delivery` của platform. Chạy [sync_srs.py](#đồng-bộ-srs) trước để có `docs/inputs/srs_raw/`.
-- Ghi `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md` cho mỗi màn có trong cả SRS và prototype, cùng `00_tong_hop_gap_analysis.md` (bảng đối chiếu và danh sách câu hỏi).
-- So khớp nhãn giao diện theo chuỗi, không phân biệt hoa thường. Nhãn trong bảng dữ liệu mẫu và hằng số dùng chung không được tính. Tên sheet bị Excel cắt 31 ký tự được so khớp theo tiền tố.
-- Nhãn có trong prototype mà SRS không nhắc (**thừa**) thành câu hỏi đề xuất. Nhãn SRS nêu mà prototype không thấy (**thiếu**) chỉ ghi chú, không thành câu hỏi. Màn chỉ có trong prototype thành câu hỏi, không thành lát cắt. Kết quả là gợi ý để rà soát, không phải kết luận.
-- Các file có dòng marker `sinh bởi platform/scripts/gap_analysis.py` được ghi đè khi chạy lại. Nếu gặp file cùng tên không có marker (có thể đã sửa tay), script báo lỗi và không ghi file nào.
-- Không ghi `open-questions.xlsx`, không gán OQ-ID, không ghi trạng thái duyệt hay quyết định gate. Câu hỏi cần BA rà soát rồi mới đưa vào sổ.
-- Prototype được đọc theo cấu trúc của prototype v7 (`def('<mã>', ...)`). Nếu không tìm thấy khai báo màn nào thì script báo lỗi; cấu trúc lệch một phần thì kết quả có thể thiếu. Script không chạy JavaScript của prototype.
-- Mã thoát: `0` khi thành công hoặc bỏ qua, `1` khi có lỗi (thông báo in ra stderr với tiền tố `error:`).
-
-## Lập feature spec
-
-`feature_spec.py` thực hiện Bước 3 của [chế độ srs_first](../../framework/governance/delivery-modes/srs-first.md). Chỉ chạy khi `.ai-sdlc/project.yaml` có `delivery.mode: srs_first`, `delivery.decision_ref` và `delivery.srs_first.sources.srs`.
-
-```bash
-python3 platform/scripts/feature_spec.py projects/<project-id> --screen 3.6
-```
-
-- Đọc `docs/inputs/srs_raw/scr_<mã>_*_raw.md`. Chạy [sync_srs.py](#đồng-bộ-srs) trước.
-- Nếu project khai báo prototype, đọc output Bước 2 `docs/inputs/gap_analysis/scr_<mã>_*gap_analysis.md`. Thiếu file thì báo lỗi.
-- Ghi `docs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft`. Không ghi đè file đã có nếu thiếu `--force`, vì file có thể đã được sửa tay.
-- Các mục lấy nguyên văn từ SRS, kèm cột gốc (ví dụ `- [B] …`). Các mục SRS không định nghĩa (API Contract, Acceptance Criteria, câu hỏi mở) là `TODO(AI)` để người viết hoặc AI điền.
-- Không gọi model, không ghi `Approved`, không ghi quyết định gate.
+Các bước 2–4 của chế độ `srs_first` (đối chiếu prototype, feature spec, chia task) do AI thực hiện trực tiếp, không có script. Xem [srs-first](../../framework/governance/delivery-modes/srs-first.md).
 
 ## Outputs của QA, Deployment và Monitoring
 

@@ -17,15 +17,17 @@ Thiếu điều kiện nào thì quay về [development readiness](../../04-deve
 
 Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project khai báo prototype.
 
+Bước 2–4 do AI thực hiện trực tiếp, không dùng script. Các thư mục output `docs/inputs/srs_raw/`, `gap_analysis/`, `feature_specs/`, `tasks/` được `init-project.py` tạo sẵn (rỗng).
+
 **Bước 1 – Phân tích SRS.** AI đọc đúng sheet/màn hình đã chuyển từ SRS `.xlsx` sang `docs/inputs/srs_raw/scr_<mã>_<slug>_raw.md` (do [sync_srs.py](../../../platform/scripts/sync_srs.py) tạo). Output: kết quả phân tích màn hình, làm input cho bước 2 hoặc bước 3.
 
 **Bước 2 – Đối chiếu Prototype (có điều kiện).** Chỉ làm khi có prototype trong `delivery.srs_first.sources.prototype`. AI xác định các thành phần giao diện, đối chiếu với SRS và lập danh sách điểm thiếu, thừa, khác nhau. Output:
-- `docs/inputs/gap_analysis/<tên>_gap_analysis.md`, tạo từ file đầu vào của bước 1.
+- `docs/inputs/gap_analysis/scr_<mã>_<slug>_gap_analysis.md`, đặt tên theo file đầu vào của bước 1 (`scr_<mã>_<slug>_raw.md` → `scr_<mã>_<slug>_gap_analysis.md`).
 - Danh sách câu hỏi/issue cần BA xác nhận, đưa vào [open questions](../../01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx) của Stage 01.
 
 **Bước 3 – Lập Feature Specification.** Chuyển yêu cầu thành tài liệu kỹ thuật ngắn gọn, làm đầu vào cho Developer và AI. Nội dung: toàn bộ đặc tả full-stack của màn hình theo SRS (Database, API Contract, Business Rules, UI Components, ma trận phân quyền, Message, Acceptance Criteria). Đây là tài liệu gốc sạch nhất để AI đọc khi cần ngữ cảnh nghiệp vụ của màn hình.
 - Input: output của bước 2 nếu có; nếu không có prototype thì là output của bước 1.
-- Output: `docs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft` hoặc `In Review`. Không ghi `Approved`.
+- Output: `docs/inputs/feature_specs/scr_<mã>_feature_spec.md`, trạng thái `Draft` hoặc `In Review`. Không ghi `Approved`.
 
 **Bước 4 – Chia nhỏ Technical Tasks.** Tách thành Database, API, Frontend, Business Logic, Permission, Test. Mỗi task ghi:
 - Task ID.
@@ -35,6 +37,8 @@ Chạy theo thứ tự. Bước 2 có điều kiện: chỉ làm khi project kha
 - Test Case đi kèm.
 
 Mục tiêu: mỗi task khoảng 100k token. Ghi rõ task nào chạy song song được. Theo [mẫu task breakdown](../../03-task-planning/templates/task-breakdown.md).
+
+Output: một folder cho mỗi màn, `docs/inputs/tasks/scr_<mã>_tasks/` (ví dụ `scr_3.6_tasks/` cho màn 3.6). Trong folder là một file cho mỗi task, đặt tên `TASK-NNNN_<lớp>.md`, với `<lớp>` là một trong `database`, `api`, `frontend`, `business_logic`, `permission`, `test`.
 
 **Bước 5 – AI thực hiện từng task.** Mỗi lần giao một task có phạm vi, input và output rõ ràng. Không giao cả Feature trong một prompt. Prompt có thể chạy trên agent hoặc session khác nhau.
 
