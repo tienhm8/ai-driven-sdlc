@@ -11,6 +11,7 @@
 | `guide-server.py` | Chạy server local, chỉ đọc, phục vụ guide và tiến độ dự án. Tham số: `--port` (mặc định `8765`), `--state-dir`. |
 | `resolve-context.py` | Xem rule, skill, reference và route dự kiến cho một Story/repo/revision. Chỉ đọc; không gọi model, không cấp quyền hoặc ghi gate. Xem [hướng dẫn cấu hình và chạy](../docs/context-resolution.md). |
 | `ai-budget.py` | Ghi hạn mức và chi phí theo Story/Feature, đối soát usage và xuất báo cáo JSON/CSV. Không gọi provider. Xem [hướng dẫn ngân sách](../docs/ai-budget.md). |
+| `sync_srs.py` | Chuyển file SRS `.xlsx` duy nhất trong `docs/inputs/` thành mỗi sheet một file `.md` trong `docs/inputs/srs_raw/`. Chỉ đọc và báo cáo file prototype `.html` nếu có. Tham số: `project_dir` (bắt buộc). Xem [Đồng bộ SRS](#đồng-bộ-srs). |
 
 > **Nguyên tắc:** `init-project.py` không sinh source code Backend/Frontend. Các repository code được tạo riêng theo công nghệ và quy trình khởi tạo tương ứng. Script này chỉ chịu trách nhiệm tạo workspace, cấu trúc tài liệu và cấu hình AI-Driven SDLC.
 
@@ -73,6 +74,70 @@ python3 platform/scripts/init-project.py \
 ## Hồ sơ Project Management
 
 Mặc định, init tạo charter `Draft`, hướng dẫn và các register `No entries` trong `docs/project-management/`. Dùng `_templates/` cho hồ sơ chi tiết, báo cáo trạng thái và closeout. `.ai-sdlc/project.yaml` là nguồn cấu hình platform; phạm vi, KPI, baseline và thẩm quyền thuộc charter đã duyệt. `--no-project-management` bỏ qua toàn bộ phần này. Xem [Project Management](../../framework/project-management/README.md).
+
+## Đồng bộ SRS
+
+`sync_srs.py` đọc file SRS `.xlsx` duy nhất và tối đa một file prototype `.html` trong `<project>/docs/inputs/`, rồi ghi mỗi sheet thành một file `.md` trong `docs/inputs/srs_raw/`. Script không ghi gì ngoài `docs/inputs/srs_raw/`, không phê duyệt, không đánh dấu gate và không ghi quyết định.
+
+Cài thêm dependency trước khi chạy. `pip install -e ./platform` không cài `openpyxl` và `Pillow`:
+
+```bash
+python3 -m pip install -r platform/requirements.txt
+```
+
+Chạy từ gốc repo, với `project_dir` là thư mục project:
+
+```bash
+python3 platform/scripts/sync_srs.py projects/fin-acc
+```
+
+Mã thoát: `0` khi thành công, `1` khi có lỗi. Lỗi được in ra stderr với tiền tố `error:`.
+
+Quy tắc đầu vào:
+
+- `docs/inputs/` phải có đúng một file `.xlsx`. Thiếu hoặc có nhiều file thì script báo lỗi và thoát với mã `1`.
+- Tối đa một file `.html` prototype. Script đọc nguyên file và báo số ký tự, không tạo output theo màn.
+- File tạm `~$*` và `.~lock*` bị bỏ qua.
+
+Quy tắc đặt tên file `.md`, theo sheet:
+
+| Sheet | Tên file |
+|---|---|
+| Bắt đầu bằng `<số>.<số> <tên>`, ví dụ `3.6 Học phí niên chế` | `scr_3.6_hoc_phi_nien_che_raw.md` |
+| Tên chứa `danh mục`, `nguồn dữ liệu` hoặc `dữ liệu` | `ref_<slug>_raw.md` |
+| Sheet khác | `00_<slug>_raw.md` |
+
+`slug` là tên không dấu, chữ thường, các ký tự khác thay bằng `_`. Phần trong ngoặc đơn của tên sheet bị bỏ.
+
+Tên cột trong file `.md`:
+
+Mỗi ô có chữ được ghi thành `- [Tên cột] giá trị`. Tên cột lấy từ ô tiêu đề có nền xanh `FF1155CC` trong template SRS:
+
+- Ô tiêu đề được ghi là `[Tiêu đề]`, ví dụ `- [Tiêu đề] Item name`.
+- Dòng dữ liệu lấy tên từ các tiêu đề xanh phía trên cùng cột. Nhiều dòng tiêu đề liên tiếp được ghép bằng ` / `, ví dụ `[Ràng buộc input / Chữ]`. Chồng tiêu đề được làm mới khi gặp dòng mục mới hoặc khi bắt đầu một bảng mới.
+- Dòng nhãn kiểu `Tên dự án | ULSA_TCKT` (nhãn xanh cạnh giá trị) ghi giá trị theo nhãn bên trái: `- [Tên dự án] ULSA_TCKT`. Dòng này không đưa nhãn vào chồng tiêu đề của bảng bên dưới.
+- Dòng mục (số ở cột A, tên ở cột B) ghi `[Số mục]` và `[Tên mục]`.
+- Ô không có tiêu đề phía trên, ví dụ đoạn mô tả, ghi là `[Nội dung]`.
+
+Tên cột phụ thuộc màu nền của template. Nếu đổi màu tiêu đề trong file SRS, mọi ô sẽ thành `[Nội dung]`; khi đó phải sửa `HEADER_FILL` trong `sync_srs.py`.
+
+Ảnh trong sheet màn hình (`<số>.<số> <tên>`):
+
+- Ảnh được lưu vào `docs/inputs/srs_raw/assets/<mã màn>/dong<N>_<thứ tự>.<png|jpg|gif>`. Thứ tự đánh theo dòng rồi theo cột, bắt đầu từ 1 cho mỗi dòng. Đuôi `jpeg` ghi thành `jpg`; định dạng khác ghi với đuôi `.png`.
+- Trong file `scr_<mã>_*_raw.md`, mỗi ảnh là `![Ảnh dòng N](assets/<mã màn>/...)`, đặt ngay sau dòng `## Dòng N` mà ảnh neo vào. Đường dẫn tương đối với `srs_raw/`.
+- Ảnh trong sheet không phải màn hình bị bỏ qua và in cảnh báo ra stderr.
+- Ảnh không neo vào ô (toạ độ tuyệt đối) bị bỏ qua và in cảnh báo.
+- Hai sheet cùng mã màn đều có ảnh thì script báo lỗi, vì thư mục `assets/<mã màn>/` sẽ bị trộn.
+- Thiếu Pillow trong khi SRS có ảnh thì script báo lỗi và không ghi file nào.
+
+Hành vi khi ghi:
+
+- Mọi sheet và ảnh được đọc vào bộ nhớ trước. Nếu workbook lỗi, không file nào được ghi.
+- Hai sheet cùng sinh một tên file thì script báo lỗi; đổi tên một trong hai sheet rồi chạy lại.
+- File trùng tên được ghi đè và in `[OVERWRITE]`. File của sheet hoặc ảnh đã xoá khỏi SRS không bị xoá; xoá tay nếu cần, kể cả thư mục `assets/<mã màn>/` cũ.
+- Mỗi file có dòng comment nguồn, tiêu đề là tên sheet, và mỗi dòng có dữ liệu thành mục `## Dòng N`.
+
+File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn đổi nội dung, sửa file SRS gốc rồi chạy lại script.
 
 ## Outputs của QA, Deployment và Monitoring
 
