@@ -142,11 +142,14 @@ File trong `srs_raw/` là output sinh tự động: không sửa tay. Muốn đ�
 
 ## Sổ câu hỏi mở theo màn
 
-`sync_oq_screens.py` đưa `open-questions.xlsx` của project về layout theo màn, và làm mới danh sách màn từ sheet `Danh sách màn hình` của SRS duy nhất trong `docs/inputs/`:
+`sync_oq_screens.py` đưa `open-questions.xlsx` của project về mẫu hiện hành (16 cột), và làm mới danh sách màn từ sheet `Danh sách màn hình` của SRS duy nhất trong `docs/inputs/`:
 
-- Thêm cột `Màn hình` ngay sau `OQ ID`. Dòng OQ hiện có được giữ nguyên, chỉ dịch sang phải. Dropdown `Màn hình` lấy từ sheet `Màn hình`.
+- Chuyển cột theo tên, giá trị đi cùng tên cột. Cột `Màn hình` nằm ngay sau `OQ ID`; `Owner quyết định/trả lời` đổi tên thành `Trả lời`; `Quyết định đã xác nhận` nằm ngay sau `Trả lời`. Dropdown `Màn hình` lấy từ sheet `Màn hình`.
+- Cột `Bên liên quan chịu trách nhiệm` đã bỏ khỏi mẫu. Script chỉ bỏ cột này khi chưa có dữ liệu; nếu còn dữ liệu thì dừng và yêu cầu chuyển dữ liệu trước.
+- Cột lạ (không có trong mẫu) hoặc thiếu cột theo mẫu: script dừng, không tự bỏ hay đoán.
+- Thêm quy tắc `Trả lời và TODO` và `Màn hình` vào sheet `Hướng dẫn` nếu chưa có; đổi bộ lọc `Owner` thành `Trả lời` trong mục `Cách dùng`.
 - Sheet `Màn hình` liệt kê mỗi màn một dòng (`3.6 Học phí niên chế (danh sách)`, mã, menu, PIC) cùng hai công thức đếm `Tổng OQ` và `OQ đang OPEN`.
-- Không sửa dòng OQ, lịch sử, trạng thái hay quyết định. Chạy lại an toàn: lần sau báo `đã đúng mẫu theo màn`.
+- Không sửa nội dung OQ, lịch sử, trạng thái hay quyết định. Chạy lại an toàn: lần sau báo `đã đúng mẫu hiện hành`.
 - Từ chối chạy khi sổ đang mở trong Excel (có file `~$…`), khi thiếu sổ (chạy `init-project` trước), khi mã màn lặp lại hoặc không đúng dạng `số.số`.
 
 ```bash

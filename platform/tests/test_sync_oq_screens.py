@@ -6,32 +6,40 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "sync_oq_screens.py"
+FRAMEWORK_TEMPLATE = ROOT / "framework/01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx"
 spec = importlib.util.spec_from_file_location("sync_oq_screens", SCRIPT)
 so = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(so)
 
-OLD_HEADERS = [
+# Mẫu hiện hành (16 cột), khai báo lại độc lập với script để test bắt được lệch mẫu.
+CURRENT = [
+    "OQ ID", "Màn hình", "Câu hỏi cần quyết định/xác minh", "Trả lời", "Quyết định đã xác nhận", "Hạn",
+    "Trạng thái", "Phản hồi", "Bằng chứng / nguồn xác nhận", "Critical với G1/Design?", "Nhóm",
+    "Mức quyết định", "Nguồn / Artifact / ID liên quan", "Tác động nếu chưa giải quyết",
+    "Phương án / Đề xuất", "Bối cảnh / Ghi chú xử lý",
+]
+# Sổ trước khi có cột Màn hình (16 cột, còn cột Bên liên quan).
+LEGACY = [
     "OQ ID", "Câu hỏi cần quyết định/xác minh", "Owner quyết định/trả lời", "Hạn", "Trạng thái", "Phản hồi",
     "Quyết định đã xác nhận", "Bằng chứng / nguồn xác nhận", "Critical với G1/Design?", "Nhóm", "Mức quyết định",
     "Nguồn / Artifact / ID liên quan", "Tác động nếu chưa giải quyết", "Phương án / Đề xuất",
     "Bối cảnh / Ghi chú xử lý", "Bên liên quan chịu trách nhiệm",
 ]
-NEW_HEADERS = [OLD_HEADERS[0], "Màn hình"] + OLD_HEADERS[1:]
-# Column index of each field in the new layout (1-based), matching the framework template.
-COL = {name: index for index, name in enumerate(NEW_HEADERS, start=1)}
+# Sổ đã có cột Màn hình nhưng còn tên cũ (17 cột), đúng trạng thái của projects/fin-acc.
+SCREEN_OLD_NAMES = [LEGACY[0], "Màn hình"] + LEGACY[1:]
 
 
-def oq_row(oq_id, screen=None, question=None, status=None):
-    """A full 17-column row in the new layout. Only the given fields are filled."""
-    row = [None] * len(NEW_HEADERS)
-    row[0] = oq_id
-    row[COL["Màn hình"] - 1] = screen
-    row[COL["Câu hỏi cần quyết định/xác minh"] - 1] = question
-    row[COL["Trạng thái"] - 1] = status
-    return row
+def row_of(headers, values):
+    """A row in the given layout. Values are keyed by header name; fields not named stay empty."""
+    unknown = set(values) - set(headers)
+    if unknown:
+        raise ValueError(f"không có trong layout: {sorted(unknown)}")
+    return [values.get(header) for header in headers]
 
 
 def write_srs(path: Path, screens: list[tuple]):
@@ -46,19 +54,15 @@ def write_srs(path: Path, screens: list[tuple]):
     wb.save(path)
 
 
-def write_workbook(path: Path, rows: list[list] | None = None, new_layout: bool = False):
-    """Write the OQ register. Use the old 16-column layout unless new_layout is set.
-
-    Rows must match the layout they are written in. The table mirrors the real workbook.
-    """
-    headers = NEW_HEADERS if new_layout else OLD_HEADERS
+def write_workbook(path: Path, rows: list[list] | None = None, headers: list[str] = CURRENT):
+    """Write the OQ register in the given layout. The table mirrors the real workbook."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Open Questions"
     ws.append(headers)
     for row in rows or []:
         ws.append(row)
-    last = f"{chr(ord('A') + len(headers) - 1)}{ws.max_row}"
+    last = f"{get_column_letter(len(headers))}{ws.max_row}"
     table = Table(displayName="OpenQuestions", ref=f"A1:{last}")
     table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
     ws.add_table(table)
@@ -66,6 +70,7 @@ def write_workbook(path: Path, rows: list[list] | None = None, new_layout: bool 
     guide = wb.create_sheet("Hướng dẫn")
     guide.append(["Câu hỏi mở", "Stage 01"])
     guide.append(["Cách dùng", "Lọc bảng theo Owner, Trạng thái, Nhóm hoặc Critical."])
+    guide.append(["Phản hồi và chốt", "Bên được giao điền Phản hồi."])
     guide.append(["Truy vết", "Đây là sổ câu hỏi mở duy nhất."])
     guide.append(["Dòng mẫu", "Thay OQ-0001."])
     wb.save(path)
@@ -74,6 +79,22 @@ def write_workbook(path: Path, rows: list[list] | None = None, new_layout: bool 
 def open_copy(path: Path):
     """Open a workbook from memory so no file handle is left open after the test reads it."""
     return load_workbook(io.BytesIO(path.read_bytes()))
+
+
+def header_names(ws) -> list:
+    return [ws.cell(1, c).value for c in range(1, ws.max_column + 1)]
+
+
+def record(ws, row: int) -> dict:
+    """One row keyed by header name."""
+    return {ws.cell(1, c).value: ws.cell(row, c).value for c in range(1, ws.max_column + 1)}
+
+
+def guide_row(ws, label: str) -> int | None:
+    for row in range(1, ws.max_row + 1):
+        if ws.cell(row, 1).value == label:
+            return row
+    return None
 
 
 class SyncOqScreensTests(TestCase):
@@ -98,29 +119,94 @@ class SyncOqScreensTests(TestCase):
             code = so.main([str(self.project)])
         return code, out.getvalue(), err.getvalue()
 
-    def test_inserts_screen_column_and_keeps_existing_oq_rows(self):
-        write_workbook(self.workbook, [["OQ-0001", "Câu hỏi A", "PO", "2026-12-10", "ANSWERED", "Có"] + [None] * 10])
+    def test_legacy_layout_is_migrated_and_values_follow_their_headers(self):
+        write_workbook(self.workbook, [row_of(LEGACY, {
+            "OQ ID": "OQ-0001", "Câu hỏi cần quyết định/xác minh": "Câu hỏi A",
+            "Owner quyết định/trả lời": "PO", "Hạn": "2026-12-10", "Trạng thái": "ANSWERED",
+            "Quyết định đã xác nhận": "Quyết định X", "Bên liên quan chịu trách nhiệm": None,
+        })], headers=LEGACY)
         code, out, _ = self.run_sync()
         self.assertEqual(code, 0)
-        self.assertIn("thêm cột Màn hình", out)
+        self.assertIn("chuyển sổ sang mẫu hiện hành", out)
         ws = open_copy(self.workbook)["Open Questions"]
-        self.assertEqual(ws["B1"].value, "Màn hình")
-        self.assertEqual(ws["A2"].value, "OQ-0001")
-        self.assertEqual(ws["C2"].value, "Câu hỏi A")
-        self.assertEqual(ws["D2"].value, "PO")
-        self.assertEqual(ws["F2"].value, "ANSWERED")
-        self.assertEqual(ws["G2"].value, "Có")
-        self.assertIsNone(ws["B2"].value)
+        self.assertEqual(header_names(ws), CURRENT)
+        rec = record(ws, 2)
+        self.assertEqual(rec["OQ ID"], "OQ-0001")
+        self.assertIsNone(rec["Màn hình"])
+        self.assertEqual(rec["Câu hỏi cần quyết định/xác minh"], "Câu hỏi A")
+        self.assertEqual(rec["Trả lời"], "PO")
+        self.assertEqual(rec["Quyết định đã xác nhận"], "Quyết định X")
+        self.assertEqual(rec["Hạn"], "2026-12-10")
+        self.assertEqual(rec["Trạng thái"], "ANSWERED")
+        self.assertEqual(ws.tables["OpenQuestions"].ref, "A1:P2")
 
-    def test_table_and_dropdowns_cover_the_shifted_columns(self):
-        write_workbook(self.workbook)
+    def test_screen_layout_with_old_names_keeps_screen_and_renames_owner(self):
+        write_workbook(self.workbook, [row_of(SCREEN_OLD_NAMES, {
+            "OQ ID": "OQ-0002", "Màn hình": "3.6 Học phí niên chế (danh sách)",
+            "Owner quyết định/trả lời": "Linh", "Hạn": "2026-12-11", "Trạng thái": "OPEN",
+        })], headers=SCREEN_OLD_NAMES)
+        code, out, err = self.run_sync()
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        ws = open_copy(self.workbook)["Open Questions"]
+        self.assertEqual(header_names(ws), CURRENT)
+        rec = record(ws, 2)
+        self.assertEqual(rec["Màn hình"], "3.6 Học phí niên chế (danh sách)")
+        self.assertEqual(rec["Trả lời"], "Linh")
+        self.assertEqual(rec["Hạn"], "2026-12-11")
+        self.assertEqual(rec["Trạng thái"], "OPEN")
+        self.assertNotIn("Bên liên quan chịu trách nhiệm", header_names(ws))
+
+    def test_retired_column_with_data_blocks_the_write(self):
+        write_workbook(self.workbook, [row_of(LEGACY, {
+            "OQ ID": "OQ-0001", "Bên liên quan chịu trách nhiệm": "Ghi chú cũ",
+        })], headers=LEGACY)
+        before = self.workbook.read_bytes()
+        code, _, err = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("Bên liên quan chịu trách nhiệm", err)
+        self.assertEqual(self.workbook.read_bytes(), before)
+
+    def test_unknown_column_blocks_the_write(self):
+        write_workbook(self.workbook, headers=LEGACY + ["Cột lạ"])
+        before = self.workbook.read_bytes()
+        code, _, err = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("Cột lạ", err)
+        self.assertEqual(self.workbook.read_bytes(), before)
+
+    def test_missing_template_column_blocks_the_write(self):
+        write_workbook(self.workbook, headers=[h for h in LEGACY if h != "Phản hồi"])
+        before = self.workbook.read_bytes()
+        code, _, err = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("Phản hồi", err)
+        self.assertEqual(self.workbook.read_bytes(), before)
+
+    def test_current_layout_is_kept_and_second_run_changes_no_oq_rows(self):
+        write_workbook(self.workbook, [row_of(CURRENT, {"OQ ID": "OQ-0001", "Câu hỏi cần quyết định/xác minh": "Câu A",
+                                                        "Trả lời": "PO", "Trạng thái": "ANSWERED"})])
+        self.run_sync()
+        code, out, _ = self.run_sync()
+        self.assertEqual(code, 0)
+        self.assertIn("đã đúng mẫu hiện hành", out)
+        ws = open_copy(self.workbook)["Open Questions"]
+        self.assertEqual(header_names(ws), CURRENT)
+        self.assertEqual(ws.max_row, 2)
+        rec = record(ws, 2)
+        self.assertEqual(rec["OQ ID"], "OQ-0001")
+        self.assertEqual(rec["Trả lời"], "PO")
+        self.assertEqual(rec["Trạng thái"], "ANSWERED")
+
+    def test_table_and_dropdowns_cover_the_template_columns(self):
+        write_workbook(self.workbook, headers=LEGACY)
         self.run_sync()
         ws = open_copy(self.workbook)["Open Questions"]
         table = ws.tables["OpenQuestions"]
-        self.assertEqual(table.ref, "A1:Q1")
-        self.assertEqual(len(table.tableColumns), 17)
+        self.assertEqual(table.ref, "A1:P1")
+        self.assertEqual(len(table.tableColumns), 16)
         dv = {str(d.sqref): d.formula1 for d in ws.data_validations.dataValidation}
-        self.assertEqual(dv["F2:F1048576"], '"OPEN,ANSWERED,ACCEPTED,CLOSED"')
+        self.assertEqual(dv["G2:G1048576"], '"OPEN,ANSWERED,ACCEPTED,CLOSED"')
         self.assertEqual(dv["J2:J1048576"], '"Yes,No"')
         self.assertEqual(dv["K2:K1048576"], '"A,B,C,D"')
         self.assertEqual(dv["L2:L1048576"], '"L3,L4"')
@@ -136,53 +222,60 @@ class SyncOqScreensTests(TestCase):
                          ["1.1 Tổng quan TCKT", "3.6 Học phí niên chế (danh sách)", "3.1 Học phí tín chỉ (danh sách)"])
         self.assertEqual(ws["B3"].value, "3.6")
 
-    def test_counts_are_formulas_over_the_screen_column(self):
-        write_workbook(self.workbook, [oq_row("OQ-0001", "3.6 Học phí niên chế (danh sách)", "Câu A", "OPEN")],
-                       new_layout=True)
+    def test_counts_are_formulas_over_the_screen_and_status_columns(self):
+        write_workbook(self.workbook, [row_of(CURRENT, {
+            "OQ ID": "OQ-0001", "Màn hình": "3.6 Học phí niên chế (danh sách)", "Trạng thái": "OPEN",
+        })])
         self.run_sync()
         ws = open_copy(self.workbook)["Màn hình"]
         self.assertEqual(ws["E3"].value, "=COUNTIF('Open Questions'!$B:$B,A3)")
-        self.assertEqual(ws["F3"].value, "=COUNTIFS('Open Questions'!$B:$B,A3,'Open Questions'!$F:$F,\"OPEN\")")
+        self.assertEqual(ws["F3"].value, "=COUNTIFS('Open Questions'!$B:$B,A3,'Open Questions'!$G:$G,\"OPEN\")")
 
-    def test_guide_gets_one_screen_rule_and_is_idempotent(self):
-        write_workbook(self.workbook)
+    def test_guide_gets_each_rule_once_and_usage_follows_the_rename(self):
+        write_workbook(self.workbook, headers=LEGACY)
         self.run_sync()
         self.run_sync()
         guide = open_copy(self.workbook)["Hướng dẫn"]
         labels = [guide.cell(r, 1).value for r in range(1, guide.max_row + 1)]
         self.assertEqual(labels.count("Màn hình"), 1)
-        self.assertIn("Lọc bảng theo Màn hình, Owner", guide["B2"].value)
+        self.assertEqual(labels.count("Trả lời và TODO"), 1)
+        self.assertEqual(labels.index("Trả lời và TODO"), labels.index("Phản hồi và chốt") + 1)
+        usage = guide.cell(guide_row(guide, "Cách dùng"), 2).value
+        self.assertIn("Lọc bảng theo Màn hình, Trả lời, Trạng thái", usage)
+        self.assertNotIn("Owner", usage)
+        self.assertIn("TODO(OQ-xxxx)", guide.cell(guide_row(guide, "Trả lời và TODO"), 2).value)
 
-    def test_second_run_reports_layout_already_correct_and_keeps_rows(self):
-        write_workbook(self.workbook, [["OQ-0001", "Câu A"] + [None] * 14])
-        self.run_sync()
-        code, out, _ = self.run_sync()
-        self.assertEqual(code, 0)
-        self.assertIn("đã đúng mẫu", out)
-        ws = open_copy(self.workbook)["Open Questions"]
-        self.assertEqual(ws["A2"].value, "OQ-0001")
-        self.assertEqual(ws.max_row, 2)
+    def test_guide_without_anchor_row_fails_without_writing(self):
+        write_workbook(self.workbook)
+        wb = load_workbook(self.workbook)
+        wb["Hướng dẫn"].delete_rows(guide_row(wb["Hướng dẫn"], "Phản hồi và chốt"))
+        wb.save(self.workbook)
+        before = self.workbook.read_bytes()
+        code, _, err = self.run_sync()
+        self.assertEqual(code, 1)
+        self.assertIn("Phản hồi và chốt", err)
+        self.assertEqual(self.workbook.read_bytes(), before)
 
     def test_unassigned_and_unknown_screens_are_reported(self):
         write_workbook(self.workbook, [
-            oq_row("OQ-0001", None, "Chưa gán", "OPEN"),
-            oq_row("OQ-0002", "9.9 Màn không có", "Màn lạ", "OPEN"),
-            oq_row("OQ-0003", "3.6 Học phí niên chế (danh sách)", "Đã gán", "OPEN"),
-        ], new_layout=True)
+            row_of(CURRENT, {"OQ ID": "OQ-0001", "Câu hỏi cần quyết định/xác minh": "Chưa gán", "Trạng thái": "OPEN"}),
+            row_of(CURRENT, {"OQ ID": "OQ-0002", "Màn hình": "9.9 Màn không có", "Trạng thái": "OPEN"}),
+            row_of(CURRENT, {"OQ ID": "OQ-0003", "Màn hình": "3.6 Học phí niên chế (danh sách)", "Trạng thái": "OPEN"}),
+        ])
         _, out, err = self.run_sync()
         self.assertIn("chưa gán màn: 1", out)
         self.assertIn("dòng 3 ghi màn không có trong SRS: '9.9 Màn không có'", err)
         self.assertNotIn("3.6", err)
 
-    def test_count_formula_matches_rows_by_screen(self):
+    def test_rows_keep_their_screen_value(self):
         write_workbook(self.workbook, [
-            oq_row("OQ-0001", "3.6 Học phí niên chế (danh sách)", "A", "OPEN"),
-            oq_row("OQ-0002", "3.6 Học phí niên chế (danh sách)", "B", "ANSWERED"),
-            oq_row("OQ-0003", "3.1 Học phí tín chỉ (danh sách)", "C", "OPEN"),
-        ], new_layout=True)
+            row_of(CURRENT, {"OQ ID": "OQ-0001", "Màn hình": "3.6 Học phí niên chế (danh sách)"}),
+            row_of(CURRENT, {"OQ ID": "OQ-0002", "Màn hình": "3.6 Học phí niên chế (danh sách)"}),
+            row_of(CURRENT, {"OQ ID": "OQ-0003", "Màn hình": "3.1 Học phí tín chỉ (danh sách)"}),
+        ])
         self.run_sync()
         ws = open_copy(self.workbook)["Open Questions"]
-        self.assertEqual([ws.cell(r, COL["Màn hình"]).value for r in (2, 3, 4)],
+        self.assertEqual([ws.cell(r, 2).value for r in (2, 3, 4)],
                          ["3.6 Học phí niên chế (danh sách)"] * 2 + ["3.1 Học phí tín chỉ (danh sách)"])
 
     def test_missing_workbook_fails_without_writing(self):
@@ -193,7 +286,7 @@ class SyncOqScreensTests(TestCase):
         self.assertFalse(self.workbook.exists())
 
     def test_open_lock_file_blocks_the_write(self):
-        write_workbook(self.workbook)
+        write_workbook(self.workbook, headers=LEGACY)
         before = self.workbook.read_bytes()
         (self.workbook.parent / "~$open-questions.xlsx").write_bytes(b"lock")
         code, _, err = self.run_sync()
@@ -206,7 +299,7 @@ class SyncOqScreensTests(TestCase):
             ("3. Chính sách", "3.6", "A", "Màn một", "Nga"),
             ("3. Chính sách", "3.6", "B", "Màn hai", "Nga"),
         ])
-        write_workbook(self.workbook)
+        write_workbook(self.workbook, headers=LEGACY)
         before = self.workbook.read_bytes()
         code, _, err = self.run_sync()
         self.assertEqual(code, 1)
@@ -217,7 +310,7 @@ class SyncOqScreensTests(TestCase):
         wb = Workbook()
         wb.active.title = "Khác"
         wb.save(self.srs)
-        write_workbook(self.workbook)
+        write_workbook(self.workbook, headers=LEGACY)
         before = self.workbook.read_bytes()
         code, _, err = self.run_sync()
         self.assertEqual(code, 1)
@@ -226,9 +319,21 @@ class SyncOqScreensTests(TestCase):
 
     def test_two_srs_files_fail_without_writing(self):
         write_srs(self.inputs / "SRS_v2.xlsx", [("3. Chính sách", "3.6", "X", "Màn", "Nga")])
-        write_workbook(self.workbook)
+        write_workbook(self.workbook, headers=LEGACY)
         before = self.workbook.read_bytes()
         code, _, err = self.run_sync()
         self.assertEqual(code, 1)
         self.assertIn("Chỉ giữ một file", err)
         self.assertEqual(self.workbook.read_bytes(), before)
+
+    def test_script_template_matches_framework_workbook(self):
+        ws = open_copy(FRAMEWORK_TEMPLATE)["Open Questions"]
+        self.assertEqual(header_names(ws), so.TEMPLATE_HEADERS)
+        self.assertEqual(header_names(ws), CURRENT)
+        widths = [ws.column_dimensions[get_column_letter(c)].width for c in range(1, len(CURRENT) + 1)]
+        self.assertEqual(widths, so.TEMPLATE_WIDTHS)
+
+    def test_framework_guide_has_the_rules_the_script_adds(self):
+        guide = open_copy(FRAMEWORK_TEMPLATE)["Hướng dẫn"]
+        for label, _, _ in so.GUIDE_RULES:
+            self.assertIsNotNone(guide_row(guide, label), label)
