@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Sắp sổ câu hỏi mở của project theo màn hình trong SRS.
+"""Đưa sổ câu hỏi mở của project về mẫu hiện hành và làm mới danh sách màn theo SRS.
 
 Với ``<project>/docs/01-requirement-analysis/outputs/10-assumptions-constraints-risks/open-questions.xlsx``:
-- đảm bảo có cột ``Màn hình`` ngay sau ``OQ ID`` và sheet ``Màn hình``. Dòng OQ hiện có được giữ nguyên, chỉ dịch sang phải;
+- đưa sheet ``Open Questions`` về mẫu hiện hành (16 cột). Cột được ghép theo tên, giá trị đi cùng tên cột: thêm
+  ``Màn hình`` ngay sau ``OQ ID``, đổi ``Owner quyết định/trả lời`` thành ``Trả lời``, đặt ``Quyết định đã xác nhận``
+  ngay sau ``Trả lời``. Cột ``Bên liên quan chịu trách nhiệm`` chỉ được bỏ khi trống;
+- cột lạ, hoặc cột cần bỏ còn dữ liệu, làm script dừng trước khi ghi;
+- thêm quy tắc ``Trả lời và TODO`` và ``Màn hình`` vào sheet ``Hướng dẫn`` nếu chưa có;
 - làm mới danh sách màn trong sheet ``Màn hình`` từ sheet ``Danh sách màn hình`` của file SRS duy nhất trong ``docs/inputs``.
   Cột E–F của sheet ``Màn hình`` là công thức đếm OQ theo màn.
 
-Không sửa dòng OQ, lịch sử, trạng thái hay quyết định, và không ghi file nào khác.
+Không đổi nội dung dòng OQ, trạng thái, quyết định hay sheet lịch sử, và không ghi file nào khác.
 
 Usage:
     python3 platform/scripts/sync_oq_screens.py projects/<project-id>
@@ -25,7 +29,7 @@ import zipfile
 
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.utils.exceptions import InvalidFileException
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.filters import AutoFilter
@@ -42,7 +46,29 @@ SCREEN_CODE = re.compile(r"\d+\.\d+")
 ID_COLUMN = "OQ ID"
 SCREEN_COLUMN = "Màn hình"
 STATUS_COLUMN = "Trạng thái"
-COLUMN_WIDTHS = [14, 34, 56, 24, 22, 17, 44, 40, 40, 19, 10, 15, 37, 34, 54, 56, 26]  # layout after the screen column
+# Mẫu hiện hành của sheet Open Questions: (tên cột, độ rộng), theo thứ tự cột. Phải khớp framework template.
+TEMPLATE = [
+    (ID_COLUMN, 14),
+    (SCREEN_COLUMN, 34),
+    ("Câu hỏi cần quyết định/xác minh", 56),
+    ("Trả lời", 24),
+    ("Quyết định đã xác nhận", 40),
+    ("Hạn", 22),
+    (STATUS_COLUMN, 17),
+    ("Phản hồi", 44),
+    ("Bằng chứng / nguồn xác nhận", 40),
+    ("Critical với G1/Design?", 19),
+    ("Nhóm", 10),
+    ("Mức quyết định", 15),
+    ("Nguồn / Artifact / ID liên quan", 37),
+    ("Tác động nếu chưa giải quyết", 34),
+    ("Phương án / Đề xuất", 54),
+    ("Bối cảnh / Ghi chú xử lý", 56),
+]
+TEMPLATE_HEADERS = [header for header, _ in TEMPLATE]
+TEMPLATE_WIDTHS = [width for _, width in TEMPLATE]
+RENAMED_COLUMNS = {"Owner quyết định/trả lời": "Trả lời"}  # tên cũ -> tên trong mẫu; giá trị giữ nguyên
+RETIRED_COLUMNS = ("Bên liên quan chịu trách nhiệm",)  # không còn trong mẫu; chỉ bỏ khi không có dữ liệu
 DROPDOWNS = {  # header -> list source, as in the framework template
     STATUS_COLUMN: '"OPEN,ANSWERED,ACCEPTED,CLOSED"',
     "Critical với G1/Design?": '"Yes,No"',
@@ -51,21 +77,33 @@ DROPDOWNS = {  # header -> list source, as in the framework template
 }
 SCREEN_HEADERS = ["Màn hình", "Mã màn", "Menu", "PIC", "Tổng OQ", "OQ đang OPEN"]
 SCREEN_WIDTHS = [40, 10, 28, 14, 12, 16]
-GUIDE_RULE = (
-    "Màn hình",
-    "Mỗi OQ thuộc một màn: chọn trong cột Màn hình, danh sách lấy từ sheet Màn hình. Câu hỏi liên quan nhiều màn "
-    "thì chọn màn chính và ghi các màn còn lại trong Bối cảnh. Sheet Màn hình do "
-    "platform/scripts/sync_oq_screens.py làm mới từ SRS; không sửa tay các cột danh sách.",
+GUIDE_USAGE_RENAMES = (  # mục "Cách dùng": bộ lọc theo Owner đổi thành theo Trả lời
+    ("Lọc bảng theo Owner,", "Lọc bảng theo Màn hình, Trả lời,"),
+    ("Lọc bảng theo Màn hình, Owner,", "Lọc bảng theo Màn hình, Trả lời,"),
+)
+GUIDE_RULES = (  # (nhãn, nội dung, chèn sau mục): thêm một lần, chạy lại không lặp
+    (
+        "Trả lời và TODO",
+        "Chỉ nhận OQ làm task khi cột Trả lời đã có câu trả lời phù hợp. "
+        "Khi áp dụng cột Trả lời vào code, thêm comment TODO(OQ-xxxx) với OQ ID tương ứng tại chỗ sửa. "
+        "Khi sửa đổi được thực hiện, xóa comment TODO(OQ-xxxx) đó.",
+        "Phản hồi và chốt",
+    ),
+    (
+        "Màn hình",
+        "Mỗi OQ thuộc một màn: chọn trong cột Màn hình, danh sách lấy từ sheet Màn hình. Câu hỏi liên quan nhiều màn "
+        "thì chọn màn chính và ghi các màn còn lại trong Bối cảnh. Sheet Màn hình do "
+        "platform/scripts/sync_oq_screens.py làm mới từ SRS; không sửa tay các cột danh sách.",
+        "Truy vết",
+    ),
 )
 
 
 class SyncError(Exception):
     """The workbook or SRS cannot be synced; the message is shown to the user."""
 
-
 def clean(value) -> str:
     return "" if value is None else " ".join(str(value).split())
-
 
 def find_srs(inputs: Path) -> Path:
     if not inputs.is_dir():
@@ -79,7 +117,6 @@ def find_srs(inputs: Path) -> Path:
     if len(files) > 1:
         raise SyncError(f"Có nhiều file SRS trong {inputs}: {', '.join(p.name for p in files)}. Chỉ giữ một file.")
     return files[0]
-
 
 def read_srs_screens(srs: Path) -> list[dict]:
     """Return the screens of the SRS register in register order: code, label, menu and PIC."""
@@ -130,7 +167,6 @@ def read_srs_screens(srs: Path) -> list[dict]:
         raise SyncError(f"Không có màn hình nào trong '{SRS_REGISTER_SHEET}'")
     return screens
 
-
 def header_letters(ws) -> dict[str, str]:
     return {
         ws.cell(1, col).value: get_column_letter(col)
@@ -138,18 +174,101 @@ def header_letters(ws) -> dict[str, str]:
         if ws.cell(1, col).value
     }
 
+def header_names(ws) -> list:
+    """Header row without trailing empty cells."""
+    names = [ws.cell(1, col).value for col in range(1, ws.max_column + 1)]
+    while names and names[-1] is None:
+        names.pop()
+    return names
+
+def first_data_row(ws, col: int) -> int | None:
+    """First row below the header that holds a value in this column, or None."""
+    for row in range(2, ws.max_row + 1):
+        if ws.cell(row, col).value not in (None, ""):
+            return row
+    return None
+
+def migrate_columns(ws):
+    """Reorder the sheet to TEMPLATE_HEADERS by header name, so every value stays under its own header.
+
+    Checks everything before touching a cell: an unknown column, or a retired column that still holds data,
+    raises SyncError and leaves the sheet as it was.
+    """
+    old_max = ws.max_column
+    sources: dict[str, int] = {}  # template header -> column index in the old layout
+    seen: set[str] = set()
+    for col in range(1, old_max + 1):
+        raw = ws.cell(1, col).value
+        if raw is None:
+            row = first_data_row(ws, col)
+            if row is not None:
+                raise SyncError(f"Cột {get_column_letter(col)} không có tên nhưng có dữ liệu ở dòng {row}.")
+            continue
+        name = RENAMED_COLUMNS.get(raw, raw)
+        if name in seen:
+            raise SyncError(f"Sheet {QUESTIONS_SHEET} có hai cột cùng tên '{name}'.")
+        seen.add(name)
+        if name in TEMPLATE_HEADERS:
+            sources[name] = col
+        elif name in RETIRED_COLUMNS:
+            row = first_data_row(ws, col)
+            if row is not None:
+                raise SyncError(
+                    f"Cột '{raw}' không còn trong mẫu nhưng còn dữ liệu ở dòng {row}. "
+                    "Chuyển dữ liệu sang cột khác rồi chạy lại."
+                )
+        else:
+            raise SyncError(f"Cột '{raw}' không có trong mẫu hiện hành. Script không tự bỏ cột lạ; đối chiếu rồi chạy lại.")
+    missing = [header for header in TEMPLATE_HEADERS if header not in sources and header != SCREEN_COLUMN]
+    if missing:
+        raise SyncError(f"Sheet {QUESTIONS_SHEET} thiếu cột theo mẫu: {', '.join(missing)}.")
+
+    snapshot = []  # per row: (value, style) for each template column, in template order
+    for row in range(1, ws.max_row + 1):
+        cells = []
+        for header in TEMPLATE_HEADERS:
+            if header in sources:
+                source = ws.cell(row, sources[header])
+                cells.append((source.value, copy(source._style)))
+            else:
+                cells.append((None, None))
+        snapshot.append(cells)
+    for row, cells in enumerate(snapshot, start=1):
+        id_style = cells[0][1]  # the new screen column takes the style of the OQ ID column
+        for col, (value, style) in enumerate(cells, start=1):
+            cell = ws.cell(row, col)
+            cell.value = value
+            cell._style = copy(style if style is not None else id_style)
+    for col, header in enumerate(TEMPLATE_HEADERS, start=1):
+        ws.cell(1, col).value = header  # the header row carries template names, not the old ones
+    if old_max > len(TEMPLATE_HEADERS):
+        ws.delete_cols(len(TEMPLATE_HEADERS) + 1, old_max - len(TEMPLATE_HEADERS))
+
+    for col, width in enumerate(TEMPLATE_WIDTHS, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = width
+    for letter in list(ws.column_dimensions.keys()):
+        if column_index_from_string(letter) > len(TEMPLATE_HEADERS):
+            del ws.column_dimensions[letter]
+    ws.freeze_panes = "C2"
+
+    table = ws.tables.get(TABLE_NAME)
+    if table is not None:
+        ref = f"A1:{get_column_letter(len(TEMPLATE_HEADERS))}{ws.max_row}"
+        table.ref = ref
+        table.autoFilter = AutoFilter(ref=ref)
+        table.tableColumns = []  # openpyxl rebuilds the column names from the header row on save
 
 def ensure_layout(wb) -> bool:
-    """Bring the workbook to the screen layout. Each step is idempotent, so a partial earlier run is completed.
+    """Bring the workbook to the template layout. Each step is idempotent, so a partial earlier run is completed.
 
-    Return True when the screen column was inserted by this call.
+    Return True when this call changed the column order or names.
     """
     ws = wb[QUESTIONS_SHEET]
     if ws.cell(1, 1).value != ID_COLUMN:
         raise SyncError(f"Sheet {QUESTIONS_SHEET} không đúng mẫu: cột A không phải {ID_COLUMN}")
-    inserted = ws.cell(1, 2).value != SCREEN_COLUMN
-    if inserted:
-        insert_screen_column(ws)
+    migrated = header_names(ws) != TEMPLATE_HEADERS
+    if migrated:
+        migrate_columns(ws)
 
     letters = header_letters(ws)
     ws.data_validations.dataValidation = []
@@ -178,46 +297,35 @@ def ensure_layout(wb) -> bool:
         screens_ws.freeze_panes = "B2"
 
     update_guide(wb)
-    return inserted
-
-
-def insert_screen_column(ws):
-    ws.insert_cols(2)
-    if ws.max_column != len(COLUMN_WIDTHS):
-        raise SyncError(f"Sheet {QUESTIONS_SHEET} có {ws.max_column} cột, không khớp mẫu {len(COLUMN_WIDTHS)} cột")
-    for row in range(1, ws.max_row + 1):
-        ws.cell(row, 2)._style = copy(ws.cell(row, 1)._style)
-    ws.cell(1, 2).value = SCREEN_COLUMN
-    for index, width in enumerate(COLUMN_WIDTHS, start=1):
-        ws.column_dimensions[get_column_letter(index)].width = width
-    ws.freeze_panes = "C2"
-
-    table = ws.tables.get(TABLE_NAME)
-    if table is not None:
-        ref = f"A1:{get_column_letter(ws.max_column)}{ws.max_row}"
-        table.ref = ref
-        table.autoFilter = AutoFilter(ref=ref)
-        table.tableColumns = []  # openpyxl rebuilds the column names from the header row on save
-
+    return migrated
 
 def update_guide(wb):
     if GUIDE_SHEET not in wb.sheetnames:
         raise SyncError(f"Sổ thiếu sheet {GUIDE_SHEET}")
     ws = wb[GUIDE_SHEET]
     labels = {ws.cell(row, 1).value: row for row in range(1, ws.max_row + 1)}
-    if GUIDE_RULE[0] in labels:
-        return
     if "Cách dùng" in labels:
         cell = ws.cell(labels["Cách dùng"], 2)
-        cell.value = (cell.value or "").replace("Lọc bảng theo Owner,", "Lọc bảng theo Màn hình, Owner,", 1)
-    if "Truy vết" not in labels:
-        raise SyncError(f"Sheet {GUIDE_SHEET} không có mục 'Truy vết' để chèn quy tắc màn hình")
-    row = labels["Truy vết"] + 1
-    ws.insert_rows(row)
-    for col, text in enumerate(GUIDE_RULE, start=1):
-        cell = ws.cell(row, col, text)
-        cell._style = copy(ws.cell(row - 1, col)._style)
+        original = cell.value or ""
+        text = original
+        for old, new in GUIDE_USAGE_RENAMES:
+            text = text.replace(old, new)
+        if text != original:
+            cell.value = text
+    for label, text, after in GUIDE_RULES:
+        add_guide_rule(ws, label, text, after)
 
+def add_guide_rule(ws, label: str, text: str, after: str):
+    labels = {ws.cell(row, 1).value: row for row in range(1, ws.max_row + 1)}
+    if label in labels:
+        return
+    if after not in labels:
+        raise SyncError(f"Sheet {GUIDE_SHEET} không có mục '{after}' để chèn quy tắc '{label}'")
+    row = labels[after] + 1
+    ws.insert_rows(row)
+    for col, value in enumerate((label, text), start=1):
+        cell = ws.cell(row, col, value)
+        cell._style = copy(ws.cell(row - 1, col)._style)
 
 def refresh_screens(wb, screens: list[dict]) -> tuple[list[tuple[int, str]], int]:
     """Rewrite the screen list and count formulas. Return OQ rows with an unknown screen, and the number unassigned."""
@@ -256,7 +364,6 @@ def refresh_screens(wb, screens: list[dict]) -> tuple[list[tuple[int, str]], int
             unknown.append((row, value))
     return unknown, unassigned
 
-
 def save_atomic(wb, target: Path):
     """Write to a temporary file and replace the target, keeping its permissions."""
     fd, temporary = tempfile.mkstemp(dir=target.parent, prefix=".oq-", suffix=".xlsx")
@@ -269,7 +376,6 @@ def save_atomic(wb, target: Path):
         Path(temporary).unlink(missing_ok=True)
         raise
 
-
 class Refresh(NamedTuple):
     srs_name: str
     screen_count: int
@@ -277,11 +383,10 @@ class Refresh(NamedTuple):
     unassigned: int
     unknown: list[tuple[int, str]]  # (row, value) of OQ rows that name a screen missing from the SRS
 
-
 def refresh_project(project_dir: Path) -> Refresh:
-    """Bring the project's OQ workbook to the screen layout and refresh its screen list from the SRS.
+    """Bring the project's OQ workbook to the template layout and refresh its screen list from the SRS.
 
-    Writes only the workbook, and only after every check has passed. OQ rows are never edited.
+    Writes only the workbook, and only after every check has passed. OQ content is never edited.
     """
     workbook = project_dir / WORKBOOK
     srs = find_srs(project_dir / INPUTS_DIR)
@@ -306,16 +411,14 @@ def refresh_project(project_dir: Path) -> Refresh:
         wb.close()
     return Refresh(srs.name, len(screens), migrated, unassigned, unknown)
 
-
 def sync(project_dir: Path) -> int:
     result = refresh_project(project_dir)
-    print(f"[LAYOUT] {'thêm cột Màn hình và sheet Màn hình' if result.migrated else 'đã đúng mẫu theo màn'}")
+    print(f"[LAYOUT] {'chuyển sổ sang mẫu hiện hành' if result.migrated else 'đã đúng mẫu hiện hành'}")
     print(f"[MÀN] {result.screen_count} màn từ {result.srs_name} -> {project_dir / WORKBOOK}")
     print(f"[OQ] chưa gán màn: {result.unassigned}")
     for row, value in result.unknown:
         print(f"warning: dòng {row} ghi màn không có trong SRS: '{value}'", file=sys.stderr)
     return 0
-
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -326,7 +429,6 @@ def main(argv=None) -> int:
     except SyncError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     sys.exit(main())
