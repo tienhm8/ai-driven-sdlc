@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Split one screen's feature spec into a draft technical task breakdown (SRS-first, step 4).
 
-Reads ``<project>/docs/feature_specs/scr_<code>_feature_spec.md`` and writes
-``<project>/docs/03-task-planning/screens/scr_<code>_tasks.md`` with status ``Draft``.
+Reads ``<project>/docs/feature_specs/scr_<code>_feature_spec.md`` and creates the folder
+``<project>/docs/inputs/tasks/scr_<code>_tasks/`` containing:
+- ``README.md``: index of the screen's tasks (table, waves, gaps);
+- ``TASK-NNNN_<layer>.md``: one file per task, status ``Proposed``.
 
 The screen gets one task per layer (Database, API, Frontend, Business Logic,
 Permission, Test). Each task lists every feature-spec section that feeds that layer
 as its input. A layer with no matching section gets no task, and the gap is
-written into the output. Tech Lead splits a task further if it is too large.
+written into the index. Tech Lead splits a task further if it is too large.
 
 Dependencies are fixed defaults. They set the wave ("đợt"): tasks in the same
 wave do not depend on each other and can run in parallel.
 
 The output is a proposal for Tech Lead review. The script never writes
 Approved, never records a gate decision, and leaves estimates, owners,
-priorities and file paths blank.
+priorities and file paths blank. It never overwrites an existing screen folder.
 
 Usage:
     python3 platform/scripts/split_screen_tasks.py projects/<project-id> 3.6 --srs-version v4 [--prototype-version v7] [--decision-ref DEC-0002] [--start-id 1]
@@ -28,8 +30,10 @@ import sys
 import unicodedata
 
 FEATURE_SPEC_DIR = Path("docs/feature_specs")
-PLANNING_DIR = Path("docs/03-task-planning")
-TASK_OUTPUT_DIR = PLANNING_DIR / "screens"
+TASKS_DIR = Path("docs/inputs/tasks")
+# Folders scanned for TASK IDs already in use. A new screen continues after the highest one found.
+ID_SCAN_DIRS = (Path("docs/03-task-planning"), TASKS_DIR)
+INDEX_NAME = "README.md"
 SCREEN_CODE = re.compile(r"^\d+\.\d+$")
 TASK_ID = re.compile(r"\bTASK-(\d{4})\b")
 HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
@@ -48,6 +52,7 @@ class SplitError(Exception):
 class Layer:
     key: str
     name: str
+    slug: str  # part of the task file name, e.g. business_logic
     hint: str  # keyword hint shown when the layer has no source section
     source: re.Pattern  # matches feature-spec headings (case-insensitive)
     repo: str  # repository expected to hold the changed files
@@ -61,6 +66,7 @@ LAYERS = (
     Layer(
         key="DB",
         name="Database",
+        slug="database",
         hint="Database, Cơ sở dữ liệu",
         source=re.compile(r"database|cơ sở dữ liệu|\bcsdl\b|\bdb\b|schema", re.IGNORECASE),
         repo="be",
@@ -74,6 +80,7 @@ LAYERS = (
     Layer(
         key="API",
         name="API",
+        slug="api",
         hint="API, API Contract",
         source=re.compile(r"\bapi\b|hợp đồng api|endpoint", re.IGNORECASE),
         repo="be",
@@ -87,6 +94,7 @@ LAYERS = (
     Layer(
         key="FE",
         name="Frontend",
+        slug="frontend",
         hint="UI Components, Giao diện, Message, Thông báo",
         source=re.compile(r"\bui\b|giao diện|component|\bmessages?\b|thông báo", re.IGNORECASE),
         repo="fe",
@@ -101,6 +109,7 @@ LAYERS = (
     Layer(
         key="BL",
         name="Business Logic",
+        slug="business_logic",
         hint="Business Rules, Quy tắc nghiệp vụ",
         source=re.compile(r"business rules?|quy tắc nghiệp vụ", re.IGNORECASE),
         repo="be",
@@ -111,6 +120,7 @@ LAYERS = (
     Layer(
         key="PERM",
         name="Permission",
+        slug="permission",
         hint="Phân quyền, Permission, Ma trận quyền",
         source=re.compile(r"permissions?|phân quyền|\bquyền\b|\broles?\b", re.IGNORECASE),
         repo="be",
@@ -121,6 +131,7 @@ LAYERS = (
     Layer(
         key="TEST",
         name="Test",
+        slug="test",
         hint="Acceptance Criteria, Tiêu chí nghiệm thu",
         source=re.compile(r"acceptance criteria|tiêu chí nghiệm thu|\bac\b", re.IGNORECASE),
         repo="be",
@@ -199,23 +210,59 @@ def plan_tasks(mapped: dict[str, list[str]], first_number: int) -> list[PlannedT
     ]
 
 
-def existing_task_numbers(planning_dir: Path) -> set[int]:
+def existing_task_numbers(project_dir: Path) -> set[int]:
     numbers: set[int] = set()
-    if not planning_dir.is_dir():
-        return numbers
-    for path in planning_dir.rglob("*.md"):
-        relative_parts = path.relative_to(planning_dir).parts
-        if any(part in SKIPPED_DIRS for part in relative_parts):
+    for relative in ID_SCAN_DIRS:
+        folder = project_dir / relative
+        if not folder.is_dir():
             continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise SplitError(f"Không đọc được {path} để kiểm tra Task ID đã dùng: {exc}") from exc
-        numbers.update(int(match.group(1)) for match in TASK_ID.finditer(text))
+        for path in folder.rglob("*.md"):
+            if any(part in SKIPPED_DIRS for part in path.relative_to(folder).parts):
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                raise SplitError(f"Không đọc được {path} để kiểm tra Task ID đã dùng: {exc}") from exc
+            numbers.update(int(match.group(1)) for match in TASK_ID.finditer(text))
     return numbers
 
 
-def render(project_id: str, screen: str, title: str, spec_name: str, args, plan: list[PlannedTask], gaps: list[Layer]) -> str:
+def task_file_name(task: PlannedTask) -> str:
+    return f"{task.task_id}_{task.layer.slug}.md"
+
+
+def render_task(task: PlannedTask, screen: str, title: str, spec_name: str, args, plan: list[PlannedTask]) -> str:
+    layer = task.layer
+    depends = ", ".join(task.depends) or "Không"
+    parallel = [other.task_id for other in plan if other.wave == task.wave and other is not task]
+    lines = [
+        f"# {task.task_id} — {layer.name} · scr_{screen}",
+        "",
+        f"- Màn hình: scr_{screen} · {title}",
+        f"- Chế độ: `srs_first`; decision_ref: {args.decision_ref or 'chưa khai báo'}",
+        f"- Phiên bản: SRS {args.srs_version}; prototype: {args.prototype_version or 'không dùng'}",
+        "- Trạng thái task: `Proposed`",
+        f"- Phụ thuộc: {depends}",
+        f"- Đợt {task.wave}; cùng đợt (song song được): {', '.join(parallel) or 'không có'}",
+        "- Input (mục trong feature spec):",
+        *[f'  - `{spec_name}` › mục "{heading}"' for heading in task.inputs],
+        f"- Phạm vi file cần sửa: chưa xác định; repo dự kiến `{layer.repo}`, Tech Lead điền đường dẫn.",
+        f"- Expected Output: {layer.expected}",
+        f"- Test case đi kèm: {layer.test}",
+        "- Estimate, đơn vị, độ tin cậy: để trống, ước lượng khi review. Mục tiêu khoảng 100k token mỗi task; Tech Lead kiểm tra.",
+        "- Vai trò owner: để trống",
+        "- Priority (PO xác nhận): để trống",
+        "- Rủi ro/giả định: để trống",
+        "- Mức độ review/autonomy bắt buộc: Tech Lead review (L3)",
+        "",
+        "Bản nháp do AI (script `split_screen_tasks.py`) tạo, chưa qua review; không phải baseline đã được phê duyệt.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def render_index(
+    project_id: str, screen: str, title: str, spec_name: str, args, plan: list[PlannedTask], gaps: list[Layer]
+) -> str:
     prototype = args.prototype_version or "không dùng"
     decision = args.decision_ref or "chưa khai báo"
     lines = [
@@ -230,43 +277,19 @@ def render(project_id: str, screen: str, title: str, spec_name: str, args, plan:
         "",
         f"- Chế độ: `srs_first`; decision_ref: {decision} (script không kiểm tra trạng thái quyết định).",
         "- Đây là bản nháp đề xuất, chưa phải baseline đã được phê duyệt. Tech Lead review trước khi task được chuyển sang trạng thái sẵn sàng.",
+        "- Mỗi task nằm trong một file riêng, cùng thư mục với file này.",
         "",
         "## Bảng task",
         "",
-        "| Task ID | Loại | Tiêu đề | Phụ thuộc | Đợt | Trạng thái |",
-        "|---|---|---|---|---|---|",
+        "| Task ID | Loại | Tiêu đề | Phụ thuộc | Đợt | Trạng thái | File |",
+        "|---|---|---|---|---|---|---|",
     ]
     for task in plan:
         depends = ", ".join(task.depends) or "Không"
+        name = task_file_name(task)
         lines.append(
-            f"| {task.task_id} | {task.layer.name} | {task.layer.name} · scr_{screen} | {depends} | {task.wave} | `Proposed` |"
+            f"| {task.task_id} | {task.layer.name} | {task.layer.name} · scr_{screen} | {depends} | {task.wave} | `Proposed` | [{name}]({name}) |"
         )
-
-    lines += ["", "## Chi tiết task"]
-    for task in plan:
-        layer = task.layer
-        depends = ", ".join(task.depends) or "Không"
-        parallel = [other.task_id for other in plan if other.wave == task.wave and other is not task]
-        parallel_text = ", ".join(parallel) or "không có"
-        lines += [
-            "",
-            f"### {task.task_id} — {layer.name} · scr_{screen}",
-            f"- Màn hình: scr_{screen} · {title}",
-            "- Input (mục trong feature spec):",
-            *[f'  - `{spec_name}` › mục "{heading}"' for heading in task.inputs],
-            f"- Phiên bản: SRS {args.srs_version}; prototype: {args.prototype_version or 'không dùng'}",
-            f"- Phạm vi file cần sửa: chưa xác định; repo dự kiến `{layer.repo}`, Tech Lead điền đường dẫn.",
-            f"- Expected Output: {layer.expected}",
-            f"- Test case đi kèm: {layer.test}",
-            f"- Phụ thuộc: {depends}",
-            f"- Đợt {task.wave}; cùng đợt (song song được): {parallel_text}",
-            "- Estimate, đơn vị, độ tin cậy: để trống, ước lượng khi review. Mục tiêu khoảng 100k token mỗi task; Tech Lead kiểm tra.",
-            "- Vai trò owner: để trống",
-            "- Priority (PO xác nhận): để trống",
-            "- Trạng thái task: `Proposed`",
-            "- Rủi ro/giả định: để trống",
-            "- Mức độ review/autonomy bắt buộc: Tech Lead review (L3)",
-        ]
 
     lines += ["", "## Khoảng trống cần xử lý"]
     if gaps:
@@ -293,6 +316,15 @@ def render(project_id: str, screen: str, title: str, spec_name: str, args, plan:
     return "\n".join(lines) + "\n"
 
 
+def render_screen_folder(
+    project_id: str, screen: str, title: str, spec_name: str, args, plan: list[PlannedTask], gaps: list[Layer]
+) -> dict[str, str]:
+    files = {INDEX_NAME: render_index(project_id, screen, title, spec_name, args, plan, gaps)}
+    for task in plan:
+        files[task_file_name(task)] = render_task(task, screen, title, spec_name, args, plan)
+    return files
+
+
 def split(project_dir: Path, screen: str, args) -> int:
     if not SCREEN_CODE.match(screen):
         raise SplitError(f"Mã màn hình không hợp lệ: {screen!r}; cần dạng số.số, ví dụ 3.6")
@@ -301,9 +333,11 @@ def split(project_dir: Path, screen: str, args) -> int:
     spec = project_dir / FEATURE_SPEC_DIR / spec_name
     if not spec.is_file():
         raise SplitError(f"Không tìm thấy feature spec: {spec}")
-    target = project_dir / TASK_OUTPUT_DIR / f"scr_{screen}_tasks.md"
-    if target.exists():
-        raise SplitError(f"Đã có {target}. Xóa hoặc đổi tên file cũ trước khi lập lại; không ghi đè để tránh đổi Task ID")
+    folder = project_dir / TASKS_DIR / f"scr_{screen}_tasks"
+    if folder.exists():
+        raise SplitError(
+            f"Đã có {folder}. Xóa hoặc đổi tên thư mục cũ trước khi lập lại; không ghi đè để tránh đổi Task ID"
+        )
 
     try:
         text = unicodedata.normalize("NFC", spec.read_text(encoding="utf-8"))
@@ -318,7 +352,7 @@ def split(project_dir: Path, screen: str, args) -> int:
             f"{spec.name} không có mục nào khớp các lớp task (Database, API, Frontend, Business Logic, Permission, Test)"
         )
 
-    existing = existing_task_numbers(project_dir / PLANNING_DIR)
+    existing = existing_task_numbers(project_dir)
     first = args.start_id if args.start_id is not None else max(existing, default=0) + 1
     last = first + len(mapped) - 1
     if last > MAX_TASK_NUMBER:
@@ -331,16 +365,23 @@ def split(project_dir: Path, screen: str, args) -> int:
 
     plan = plan_tasks(mapped, first)
     gaps = [layer for layer in LAYERS if layer.key not in mapped]
-    content = render(project_dir.name, screen, title, spec_name, args, plan, gaps)
+    files = render_screen_folder(project_dir.name, screen, title, spec_name, args, plan, gaps)
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with target.open("x", encoding="utf-8") as handle:
-            handle.write(content)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        folder.mkdir()  # fails if the folder appeared since the check above
     except FileExistsError as exc:
-        raise SplitError(f"Đã có {target}; không ghi đè") from exc
+        raise SplitError(f"Đã có {folder}; không ghi đè") from exc
+    try:
+        for name, content in files.items():
+            with (folder / name).open("x", encoding="utf-8") as handle:
+                handle.write(content)
+    except OSError as exc:
+        raise SplitError(
+            f"Ghi {folder} thất bại giữa chừng: {exc}. Xóa thư mục này trước khi chạy lại"
+        ) from exc
 
-    print(f"[CREATE] {target}")
+    print(f"[CREATE] {folder}/ ({len(files)} file)")
     print(f"[TASKS] {len(plan)} task: {plan[0].task_id} – {plan[-1].task_id}")
     for layer in gaps:
         print(f"[GAP] không lập task {layer.name}: thiếu mục khớp ({layer.hint})")
@@ -357,7 +398,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--start-id",
         type=int,
-        help="Số TASK đầu tiên. Mặc định nối sau ID lớn nhất trong docs/03-task-planning/.",
+        help="Số TASK đầu tiên. Mặc định nối sau ID lớn nhất trong docs/03-task-planning/ và docs/inputs/tasks/.",
     )
     args = parser.parse_args(argv)
     if args.start_id is not None and args.start_id < 1:
