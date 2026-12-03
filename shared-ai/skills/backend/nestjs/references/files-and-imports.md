@@ -4,7 +4,7 @@ Open when changing file upload or download, object storage, or bulk import. Path
 
 ## Wiring
 
-`FileModule` registers three controllers: `FileController` (authenticated), `FilePublicController` (no controller-level guard), and `FileInternalController` (`@InternalController`). It binds `Entity.FILE` to `FileMongoRepository` and a `MongoTransaction`. Do not move a route between controllers without reviewing its access.
+`FileModule` registers three controllers: `FileController` (authenticated), `FilePublicController` (no controller-level guard), and `FileInternalController` (`@InternalController`). It binds `Entity.FILE` to `FileSqlRepository` and a `SqlTransaction`. Do not move a route between controllers without reviewing its access.
 
 ## Upload validation
 

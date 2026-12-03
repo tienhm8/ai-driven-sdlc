@@ -22,7 +22,7 @@ For a small change following an existing feature, start here and in that feature
 | Task | Open when needed |
 |---|---|
 | Add a module, change provider ownership, or wire DI | [Module design](references/module-design.md), [dependency injection](references/dependency-injection.md), [UserModule example](examples/module-example.md) |
-| Add or change a repository, query, or transaction | [Controller, service, and repository](references/controller-service-repository.md); select the persistence skill only for adapter-specific work |
+| Add or change a repository, query, or transaction | [Controller, service, and repository](references/controller-service-repository.md); for the SQL adapter also [PostgreSQL with Sequelize](references/postgres-sequelize.md); select the persistence skill only for adapter-specific work |
 | Change request validation or error behavior | [DTO validation](references/dto-validation.md) or [exception handling](references/exception-handling.md), as applicable |
 | Change JWT, Keycloak SSO, role checks, or data-partition scope | [Authentication and data partition](references/authentication.md); add `authentication` or `authorization` for changes to those mechanisms |
 | Change gRPC, custom TCP, or internal HTTP | [Microservice transports](references/microservice-transports.md); add `microservices` if service boundaries, ownership, or a cross-service contract change |
