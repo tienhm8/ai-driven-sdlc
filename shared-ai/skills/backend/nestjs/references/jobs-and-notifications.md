@@ -29,7 +29,7 @@ Open when changing a Bull queue or processor, push notifications, topic subscrip
 
 ## Topics
 
-`TopicService.userSubscribeTopic` checks that the topic exists, rejects a duplicate subscription, enforces `MAX_TOPIC_SUBSCRIPTION`, then creates the subscription. These are separate calls, so concurrent requests can pass the checks together and exceed the limit or duplicate *(inferred)*. A repository `bulkUserSubscribeTopic` exists and uses Mongo bulk operations. If correctness under concurrency matters, enforce it in the store (a unique key or a conditional update), not only in the service.
+`TopicService.userSubscribeTopic` checks that the topic exists, rejects a duplicate subscription, enforces `MAX_TOPIC_SUBSCRIPTION`, then creates the subscription. These are separate calls, so concurrent requests can pass the checks together and exceed the limit or duplicate *(inferred)*. A repository `bulkUserSubscribeTopic` exists in `UserTopicSqlRepository`; it loops over `pushSubscription` one user at a time, not one bulk statement. If correctness under concurrency matters, enforce it in the store (a unique key or a conditional update), not only in the service.
 
 ## Scheduled jobs
 

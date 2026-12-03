@@ -10,7 +10,7 @@ Open when changing system settings, counters, code generation, or a bulk data op
 
 ## Sequences (`increment`)
 
-`IncrementService.getIncreaseCount(name)` calls a repository method that runs `findOneAndUpdate` with `$inc` and `upsert` in MongoDB, which is atomic per document, so two concurrent callers receive different values. This guarantee comes from the Mongo implementation; do not reimplement it with read-then-write, and do not claim it for another adapter without checking. A gap in numbers after a failed operation is normal; do not use it where gaplessness is required.
+`IncrementService.getIncreaseCount(name)` calls `IncrementRepository.increase(name)`. `IncrementSqlRepository.increase` runs one `INSERT ... ON CONFLICT ("name") DO UPDATE SET "count" = "count" + 1 RETURNING *` on PostgreSQL, which is atomic per row, so two concurrent callers receive different values. This guarantee comes from that single statement; do not reimplement it with read-then-write, and do not claim it for another adapter without checking. A gap in numbers after a failed operation is normal; do not use it where gaplessness is required.
 
 ## Generated codes (`quy-tac-ma`)
 
